@@ -18,6 +18,7 @@ import {
   CheckCircle2,
   AlertTriangle,
   X,
+  Upload,
 } from 'lucide-react';
 import { useKvkCms, SiteConfigData, HeroSlideItem } from '../context/KvkCmsContext';
 import { KVK_ASSETS, MajorEventItem } from '../data/kvkData';
@@ -242,6 +243,102 @@ export const AdminPanel: React.FC = () => {
       resetEventForm();
     } catch (err) {
       showError(err, 'Failed to save event. Ensure summary and full report are at least 10 characters.');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const optimizeAndUploadPhoto = async (
+    file: File,
+    kind: 'hero' | 'event'
+  ): Promise<string> => {
+    if (!user) throw new Error('Sign in required before uploading photos.');
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      throw new Error('Please choose a JPG, PNG, or WebP photo.');
+    }
+
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Could not read the selected photo file.'));
+      reader.onload = () => {
+        const rawUrl = reader.result as string;
+        // Compress/resize large camera photos cleanly on canvas
+        const img = new Image();
+        img.onerror = () => reject(new Error('Invalid image file.'));
+        img.onload = () => {
+          const maxDim = kind === 'hero' ? 1600 : 1200;
+          let { width, height } = img;
+          if (width <= maxDim && file.size <= 1.2 * 1024 * 1024) {
+            resolve(rawUrl);
+            return;
+          }
+          if (width > maxDim) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            resolve(rawUrl);
+            return;
+          }
+          ctx.drawImage(img, 0, 0, width, height);
+          const outMime = file.type === 'image/png' && file.size <= 1.5 * 1024 * 1024
+            ? 'image/png'
+            : 'image/jpeg';
+          resolve(canvas.toDataURL(outMime, 0.85));
+        };
+        img.src = rawUrl;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    const token = await user.getIdToken();
+    const res = await fetch('/api/upload', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ dataUrl, kind }),
+    });
+    const body = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
+    if (!res.ok || !body.url) {
+      throw new Error(body.error || 'Photo upload failed on server.');
+    }
+    return body.url;
+  };
+
+  const handlePhotoFileChange = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    kind: 'hero' | 'event'
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setStatusMsg(null);
+    setBusyAction(`upload-${kind}`);
+    try {
+      const uploadedUrl = await optimizeAndUploadPhoto(file, kind);
+      if (kind === 'hero') {
+        const cleanTitle = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
+        setSlideForm((prev) => ({
+          ...prev,
+          image: uploadedUrl,
+          alt:
+            prev.alt === 'Krishi Vigyan Kendra Pulwama field demonstration' && cleanTitle
+              ? cleanTitle
+              : prev.alt,
+        }));
+      } else {
+        setEventForm((prev) => ({ ...prev, image: uploadedUrl }));
+      }
+      showSuccess(`Photo "${file.name}" uploaded. Click ${kind === 'hero' ? 'Add / Update Hero Slide' : 'Publish / Save Event'} to make it live.`);
+    } catch (err) {
+      showError(err, 'Failed to upload photo.');
     } finally {
       setBusyAction(null);
     }
@@ -1036,10 +1133,27 @@ export const AdminPanel: React.FC = () => {
             </div>
 
             {eventForm.customGraphic === 'none' && (
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 <label className="block font-bold text-stone-700">
-                  Select Campus Photo or Paste Image URL
+                  Upload Event Photo, Choose Preset, or Paste URL
                 </label>
+
+                <label className="flex items-center justify-center gap-2 w-full px-3 py-2.5 rounded-lg border border-dashed border-[#255234]/50 bg-[#f8f4eb] hover:bg-emerald-50 text-[#255234] font-bold cursor-pointer transition-colors">
+                  <Upload className="w-4 h-4 shrink-0" />
+                  <span>
+                    {busyAction === 'upload-event'
+                      ? 'Uploading photo...'
+                      : 'Upload Event Photo from Device (JPG, PNG, WebP)'}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    disabled={busyAction === 'upload-event'}
+                    onChange={(e) => void handlePhotoFileChange(e, 'event')}
+                    className="sr-only"
+                  />
+                </label>
+
                 <select
                   value={PRESET_PHOTOS.some((p) => p.url === eventForm.image) ? eventForm.image : ''}
                   onChange={(e) => {
@@ -1047,7 +1161,7 @@ export const AdminPanel: React.FC = () => {
                   }}
                   className="w-full px-3 py-2 border border-stone-300 rounded-lg bg-white"
                 >
-                  <option value="">-- Choose KVK Photo Preset --</option>
+                  <option value="">-- Or Choose KVK Photo Preset --</option>
                   {PRESET_PHOTOS.map((p) => (
                     <option key={p.url} value={p.url}>
                       {p.label}
@@ -1255,49 +1369,84 @@ export const AdminPanel: React.FC = () => {
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="sm:col-span-2">
-                <label className="block font-bold text-stone-700 mb-1">Photo Preset</label>
-                <select
-                  value={PRESET_PHOTOS.some((p) => p.url === slideForm.image) ? slideForm.image : ''}
-                  onChange={(e) => {
-                    if (e.target.value) setSlideForm({ ...slideForm, image: e.target.value });
-                  }}
-                  className="w-full px-3 py-2 border border-stone-300 rounded-lg bg-white"
-                >
-                  <option value="">-- Choose Photo --</option>
-                  {PRESET_PHOTOS.map((p) => (
-                    <option key={p.url} value={p.url}>
-                      {p.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block font-bold text-stone-700 mb-1">Order *</label>
+            <div className="space-y-2.5">
+              <label className="block font-bold text-stone-700">
+                Upload Banner Photo, Choose Preset, or Paste URL *
+              </label>
+
+              <label className="flex items-center justify-center gap-2 w-full px-3 py-2.5 rounded-lg border border-dashed border-[#255234]/50 bg-[#f8f4eb] hover:bg-emerald-50 text-[#255234] font-bold cursor-pointer transition-colors">
+                <Upload className="w-4 h-4 shrink-0" />
+                <span>
+                  {busyAction === 'upload-hero'
+                    ? 'Uploading photo...'
+                    : 'Upload Hero Photo from Device (JPG, PNG, WebP)'}
+                </span>
                 <input
-                  type="number"
-                  min={0}
-                  max={1000}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  disabled={busyAction === 'upload-hero'}
+                  onChange={(e) => void handlePhotoFileChange(e, 'hero')}
+                  className="sr-only"
+                />
+              </label>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-2">
+                  <label className="block font-semibold text-stone-600 mb-1">Or Photo Preset</label>
+                  <select
+                    value={PRESET_PHOTOS.some((p) => p.url === slideForm.image) ? slideForm.image : ''}
+                    onChange={(e) => {
+                      if (e.target.value) setSlideForm({ ...slideForm, image: e.target.value });
+                    }}
+                    className="w-full px-3 py-2 border border-stone-300 rounded-lg bg-white"
+                  >
+                    <option value="">-- Choose Photo Preset --</option>
+                    {PRESET_PHOTOS.map((p) => (
+                      <option key={p.url} value={p.url}>
+                        {p.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-stone-600 mb-1">Order *</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={1000}
+                    required
+                    value={slideForm.sortOrder}
+                    onChange={(e) => setSlideForm({ ...slideForm, sortOrder: Number(e.target.value) })}
+                    className="w-full px-3 py-2 border border-stone-300 rounded-lg tabular-nums"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-stone-600 mb-1">
+                  Banner Image Path / URL *
+                </label>
+                <input
+                  type="text"
                   required
-                  value={slideForm.sortOrder}
-                  onChange={(e) => setSlideForm({ ...slideForm, sortOrder: Number(e.target.value) })}
-                  className="w-full px-3 py-2 border border-stone-300 rounded-lg tabular-nums"
+                  minLength={5}
+                  maxLength={500}
+                  value={slideForm.image}
+                  onChange={(e) => setSlideForm({ ...slideForm, image: e.target.value })}
+                  className="w-full px-3 py-2 border border-stone-300 rounded-lg"
                 />
               </div>
-            </div>
 
-            <div>
-              <label className="block font-bold text-stone-700 mb-1">Banner Image Path / URL *</label>
-              <input
-                type="text"
-                required
-                minLength={5}
-                maxLength={500}
-                value={slideForm.image}
-                onChange={(e) => setSlideForm({ ...slideForm, image: e.target.value })}
-                className="w-full px-3 py-2 border border-stone-300 rounded-lg"
-              />
+              {slideForm.image && (
+                <div className="aspect-16/9 rounded-lg overflow-hidden border border-stone-200 bg-stone-100">
+                  <img
+                    src={slideForm.image}
+                    alt={slideForm.alt || 'Hero slide preview'}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              )}
             </div>
 
             <div>
@@ -1315,7 +1464,7 @@ export const AdminPanel: React.FC = () => {
 
             <button
               type="submit"
-              disabled={busyAction === 'save-slide'}
+              disabled={busyAction === 'save-slide' || busyAction === 'upload-hero'}
               className="w-full py-2.5 rounded-lg bg-[#255234] hover:bg-[#1b3c25] disabled:opacity-60 text-white font-bold flex items-center justify-center gap-2"
             >
               {editingSlideId ? <Save className="w-4 h-4 text-[#e6b355]" /> : <Plus className="w-4 h-4 text-[#e6b355]" />}

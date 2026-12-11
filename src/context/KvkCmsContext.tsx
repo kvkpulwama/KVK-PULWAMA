@@ -128,6 +128,20 @@ const DEFAULT_HERO_SLIDES: HeroSlideItem[] = [
 
 const BOOTSTRAPPED_ADMIN_EMAIL = 'pcpulwama@gmail.com';
 
+const LEGACY_ASSET_MAP: Record<string, string> = {
+  '/src/assets/images/hero_apple_mother_block_1796966893975.jpg': KVK_ASSETS.appleMotherBlock,
+  '/src/assets/images/hero_saffron_karewa_1796966893721.jpg': KVK_ASSETS.saffronKarewa,
+  '/src/assets/images/head_kvk_message_1796966894854.jpg': KVK_ASSETS.headKvkMessage,
+  '/src/assets/images/field_day_farmers_1796966894910.jpg': KVK_ASSETS.fieldDayFarmers,
+  '/src/assets/images/orchard_diagnostic_1796966895433.jpg': KVK_ASSETS.orchardDiagnostic,
+  '/src/assets/images/kvk_events_seminar_1796966894700.jpg': KVK_ASSETS.eventsSeminar,
+};
+
+export function resolveKvkAssetUrl(raw: string | undefined): string {
+  if (!raw) return '';
+  return LEGACY_ASSET_MAP[raw] ?? raw;
+}
+
 function sanitizeId(raw: string): string {
   const cleaned = raw
     .trim()
@@ -254,7 +268,7 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             titleLine1: docSnap.data().titleLine1,
             titleLine2: docSnap.data().titleLine2,
             description: docSnap.data().description,
-            image: docSnap.data().image,
+            image: resolveKvkAssetUrl(docSnap.data().image),
             alt: docSnap.data().alt,
             sortOrder: docSnap.data().sortOrder ?? 1,
           }))
@@ -272,7 +286,7 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             fullReport: docSnap.data().fullReport,
             venue: docSnap.data().venue,
             collaborators: docSnap.data().collaborators,
-            image: docSnap.data().image || '',
+            image: resolveKvkAssetUrl(docSnap.data().image || ''),
             customGraphic:
               docSnap.data().customGraphic === 'viksit-krishi' ? 'viksit-krishi' : undefined,
           }))

@@ -8,14 +8,20 @@ import {
   NoticeItem,
   GalleryImage,
 } from '../types/kvk';
+import appleMotherBlockImg from '../assets/images/hero_apple_mother_block_1796966893975.jpg';
+import saffronKarewaImg from '../assets/images/hero_saffron_karewa_1796966893721.jpg';
+import headKvkMessageImg from '../assets/images/head_kvk_message_1796966894854.jpg';
+import fieldDayFarmersImg from '../assets/images/field_day_farmers_1796966894910.jpg';
+import orchardDiagnosticImg from '../assets/images/orchard_diagnostic_1796966895433.jpg';
+import eventsSeminarImg from '../assets/images/kvk_events_seminar_1796966894700.jpg';
 
 export const KVK_ASSETS = {
-  appleMotherBlock: '/src/assets/images/hero_apple_mother_block_1796966893975.jpg',
-  saffronKarewa: '/src/assets/images/hero_saffron_karewa_1796966893721.jpg',
-  headKvkMessage: '/src/assets/images/head_kvk_message_1796966894854.jpg',
-  fieldDayFarmers: '/src/assets/images/field_day_farmers_1796966894910.jpg',
-  orchardDiagnostic: '/src/assets/images/orchard_diagnostic_1796966895433.jpg',
-  eventsSeminar: '/src/assets/images/kvk_events_seminar_1796966894700.jpg',
+  appleMotherBlock: appleMotherBlockImg,
+  saffronKarewa: saffronKarewaImg,
+  headKvkMessage: headKvkMessageImg,
+  fieldDayFarmers: fieldDayFarmersImg,
+  orchardDiagnostic: orchardDiagnosticImg,
+  eventsSeminar: eventsSeminarImg,
 };
 
 export interface MajorEventItem {
