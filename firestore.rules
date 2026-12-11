@@ -1,0 +1,263 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helper Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'pcpulwama@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidSiteConfig(data) {
+      return data.keys().hasAll([
+        'shortName', 'narsStatement', 'headName', 'headRole', 'headMessage',
+        'aboutGenesis', 'phone', 'mobile', 'email', 'address', 'hours',
+        'farmersTrained', 'fldConducted', 'soilSamplesTested',
+        'seedSuppliedQuintals', 'villagesAdopted', 'extensionActivities',
+        'updatedBy', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'shortName', 'narsStatement', 'headName', 'headRole', 'headMessage',
+        'aboutGenesis', 'phone', 'mobile', 'email', 'address', 'hours',
+        'farmersTrained', 'fldConducted', 'soilSamplesTested',
+        'seedSuppliedQuintals', 'villagesAdopted', 'extensionActivities',
+        'updatedBy', 'updatedAt'
+      ]) &&
+      data.shortName is string && data.shortName.size() >= 2 && data.shortName.size() <= 100 &&
+      data.narsStatement is string && data.narsStatement.size() >= 10 && data.narsStatement.size() <= 800 &&
+      data.headName is string && data.headName.size() >= 2 && data.headName.size() <= 120 &&
+      data.headRole is string && data.headRole.size() >= 2 && data.headRole.size() <= 150 &&
+      data.headMessage is string && data.headMessage.size() >= 10 && data.headMessage.size() <= 2000 &&
+      data.aboutGenesis is string && data.aboutGenesis.size() >= 10 && data.aboutGenesis.size() <= 2000 &&
+      data.phone is string && data.phone.size() >= 5 && data.phone.size() <= 40 &&
+      data.mobile is string && data.mobile.size() >= 5 && data.mobile.size() <= 40 &&
+      data.email is string && data.email.size() >= 5 && data.email.size() <= 120 &&
+      data.address is string && data.address.size() >= 5 && data.address.size() <= 300 &&
+      data.hours is string && data.hours.size() >= 5 && data.hours.size() <= 160 &&
+      data.farmersTrained is string && data.farmersTrained.size() >= 1 && data.farmersTrained.size() <= 30 &&
+      data.fldConducted is string && data.fldConducted.size() >= 1 && data.fldConducted.size() <= 30 &&
+      data.soilSamplesTested is string && data.soilSamplesTested.size() >= 1 && data.soilSamplesTested.size() <= 30 &&
+      data.seedSuppliedQuintals is string && data.seedSuppliedQuintals.size() >= 1 && data.seedSuppliedQuintals.size() <= 30 &&
+      data.villagesAdopted is string && data.villagesAdopted.size() >= 1 && data.villagesAdopted.size() <= 30 &&
+      data.extensionActivities is string && data.extensionActivities.size() >= 1 && data.extensionActivities.size() <= 30 &&
+      data.updatedBy is string && data.updatedBy == request.auth.uid &&
+      data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidHeroSlide(data) {
+      return data.keys().hasAll([
+        'kicker', 'titleLine1', 'titleLine2', 'description',
+        'image', 'alt', 'sortOrder', 'authorId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'kicker', 'titleLine1', 'titleLine2', 'description',
+        'image', 'alt', 'sortOrder', 'authorId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.kicker is string && data.kicker.size() >= 2 && data.kicker.size() <= 140 &&
+      data.titleLine1 is string && data.titleLine1.size() >= 2 && data.titleLine1.size() <= 100 &&
+      data.titleLine2 is string && data.titleLine2.size() >= 1 && data.titleLine2.size() <= 100 &&
+      data.description is string && data.description.size() >= 5 && data.description.size() <= 400 &&
+      data.image is string && data.image.size() >= 5 && data.image.size() <= 500 &&
+      data.alt is string && data.alt.size() >= 2 && data.alt.size() <= 200 &&
+      data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 1000 &&
+      data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidMajorEvent(data) {
+      return data.keys().hasAll([
+        'title', 'date', 'summary', 'fullReport', 'venue',
+        'collaborators', 'customGraphic', 'authorId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'title', 'date', 'summary', 'fullReport', 'venue',
+        'collaborators', 'image', 'customGraphic', 'authorId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.title is string && data.title.size() >= 3 && data.title.size() <= 180 &&
+      data.date is string && data.date.size() >= 2 && data.date.size() <= 80 &&
+      data.summary is string && data.summary.size() >= 10 && data.summary.size() <= 800 &&
+      data.fullReport is string && data.fullReport.size() >= 10 && data.fullReport.size() <= 2500 &&
+      data.venue is string && data.venue.size() >= 2 && data.venue.size() <= 200 &&
+      data.collaborators is string && data.collaborators.size() >= 2 && data.collaborators.size() <= 250 &&
+      (!('image' in data) || (data.image is string && data.image.size() <= 500)) &&
+      data.customGraphic in ['none', 'viksit-krishi'] &&
+      data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidNotice(data) {
+      return data.keys().hasAll(['title', 'date', 'category', 'authorId', 'createdAt', 'updatedAt']) &&
+      data.keys().hasOnly(['title', 'date', 'category', 'authorId', 'createdAt', 'updatedAt']) &&
+      data.title is string && data.title.size() >= 5 && data.title.size() <= 260 &&
+      data.date is string && data.date.size() >= 3 && data.date.size() <= 60 &&
+      data.category in ['Circular', 'Tender', 'Recruitment', 'Advisory', 'Event'] &&
+      data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidSeedStock(data) {
+      return data.keys().hasAll([
+        'crop', 'variety', 'category', 'availableQty', 'unitPrice',
+        'unit', 'season', 'status', 'authorId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'crop', 'variety', 'category', 'availableQty', 'unitPrice',
+        'unit', 'season', 'status', 'authorId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.crop is string && data.crop.size() >= 2 && data.crop.size() <= 100 &&
+      data.variety is string && data.variety.size() >= 2 && data.variety.size() <= 180 &&
+      data.category in [
+        'Breeder Seed', 'Foundation Seed', 'Certified Seed',
+        'Planting Material', 'Bio-Control / Compost'
+      ] &&
+      data.availableQty is string && data.availableQty.size() >= 1 && data.availableQty.size() <= 60 &&
+      data.unitPrice is string && data.unitPrice.size() >= 1 && data.unitPrice.size() <= 40 &&
+      data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 30 &&
+      data.season is string && data.season.size() >= 2 && data.season.size() <= 80 &&
+      data.status in ['Available', 'Limited Stock', 'Booking Open'] &&
+      data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'displayName', 'role', 'addedBy', 'createdAt']) &&
+      data.keys().hasOnly(['email', 'displayName', 'role', 'addedBy', 'createdAt']) &&
+      data.email is string && data.email.size() >= 5 && data.email.size() <= 120 &&
+      data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 100 &&
+      data.role == 'admin' &&
+      data.addedBy is string && data.addedBy == request.auth.uid &&
+      data.createdAt is timestamp && data.createdAt == request.time;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. SiteConfig (Public read, Admin write)
+    match /siteConfig/{configId} {
+      allow get: if isValidId(configId);
+      allow list: if true;
+      allow create: if isValidId(configId) && isAdmin() && isValidSiteConfig(incoming());
+      allow update: if isValidId(configId) && isAdmin() && isValidSiteConfig(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'shortName', 'narsStatement', 'headName', 'headRole', 'headMessage',
+          'aboutGenesis', 'phone', 'mobile', 'email', 'address', 'hours',
+          'farmersTrained', 'fldConducted', 'soilSamplesTested',
+          'seedSuppliedQuintals', 'villagesAdopted', 'extensionActivities',
+          'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isValidId(configId) && isAdmin();
+    }
+
+    // 2. HeroSlides (Public read, Admin write)
+    match /heroSlides/{slideId} {
+      allow get: if isValidId(slideId);
+      allow list: if true;
+      allow create: if isValidId(slideId) && isAdmin() && isValidHeroSlide(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(slideId) && isAdmin() && isValidHeroSlide(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'kicker', 'titleLine1', 'titleLine2', 'description',
+          'image', 'alt', 'sortOrder', 'updatedAt'
+        ]);
+      allow delete: if isValidId(slideId) && isAdmin();
+    }
+
+    // 3. MajorEvents (Public read, Admin write)
+    match /events/{eventId} {
+      allow get: if isValidId(eventId);
+      allow list: if true;
+      allow create: if isValidId(eventId) && isAdmin() && isValidMajorEvent(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(eventId) && isAdmin() && isValidMajorEvent(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'date', 'summary', 'fullReport', 'venue',
+          'collaborators', 'image', 'customGraphic', 'updatedAt'
+        ]);
+      allow delete: if isValidId(eventId) && isAdmin();
+    }
+
+    // 4. Notices (Public read, Admin write)
+    match /notices/{noticeId} {
+      allow get: if isValidId(noticeId);
+      allow list: if true;
+      allow create: if isValidId(noticeId) && isAdmin() && isValidNotice(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(noticeId) && isAdmin() && isValidNotice(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'date', 'category', 'updatedAt'
+        ]);
+      allow delete: if isValidId(noticeId) && isAdmin();
+    }
+
+    // 5. SeedStock (Public read, Admin write)
+    match /seedStock/{seedId} {
+      allow get: if isValidId(seedId);
+      allow list: if true;
+      allow create: if isValidId(seedId) && isAdmin() && isValidSeedStock(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(seedId) && isAdmin() && isValidSeedStock(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'crop', 'variety', 'category', 'availableQty',
+          'unitPrice', 'unit', 'season', 'status', 'updatedAt'
+        ]);
+      allow delete: if isValidId(seedId) && isAdmin();
+    }
+
+    // 6. Admins Registry (Strict PII protection: Owner get or Admin read/write only)
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(adminUid) && isAdmin() && isValidAdminUser(incoming());
+      allow update: if false;
+      allow delete: if isValidId(adminUid) && isAdmin();
+    }
+  }
+}

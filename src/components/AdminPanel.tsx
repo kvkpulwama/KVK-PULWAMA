@@ -1,0 +1,1860 @@
+import React, { useState, useEffect } from 'react';
+import {
+  ShieldCheck,
+  LogIn,
+  LogOut,
+  Save,
+  Plus,
+  Trash2,
+  Edit3,
+  RefreshCw,
+  Database,
+  FileText,
+  Calendar,
+  Image as ImageIcon,
+  Megaphone,
+  Sprout,
+  Users,
+  CheckCircle2,
+  AlertTriangle,
+  X,
+} from 'lucide-react';
+import { useKvkCms, SiteConfigData, HeroSlideItem } from '../context/KvkCmsContext';
+import { KVK_ASSETS, MajorEventItem } from '../data/kvkData';
+import { NoticeItem, SeedStockItem } from '../types/kvk';
+
+type AdminTab = 'pages' | 'events' | 'slides' | 'notices' | 'seeds' | 'admins';
+
+const PRESET_PHOTOS = [
+  { label: 'Saffron Karewa Fields (Pampore)', url: KVK_ASSETS.saffronKarewa },
+  { label: 'High-Density Apple Mother Block', url: KVK_ASSETS.appleMotherBlock },
+  { label: 'Farmers Field Day (Shalimar Rice-4)', url: KVK_ASSETS.fieldDayFarmers },
+  { label: 'Orchard Diagnostic Visit', url: KVK_ASSETS.orchardDiagnostic },
+  { label: 'KVK Seminar Hall & SAC Meeting', url: KVK_ASSETS.eventsSeminar },
+  { label: 'Head KVK Pulwama Address', url: KVK_ASSETS.headKvkMessage },
+];
+
+export const AdminPanel: React.FC = () => {
+  const {
+    authReady,
+    user,
+    isAdmin,
+    loadingCms,
+    hasCustomFirestoreData,
+    siteConfig,
+    heroSlides,
+    majorEvents,
+    notices,
+    seedStock,
+    admins,
+    signInAdminWithGoogle,
+    signOutAdmin,
+    refreshCmsData,
+    seedDefaultContent,
+    saveSiteConfig,
+    saveHeroSlide,
+    deleteHeroSlide,
+    saveMajorEvent,
+    deleteMajorEvent,
+    saveNotice,
+    deleteNotice,
+    saveSeedStockItem,
+    deleteSeedStockItem,
+    loadAdmins,
+    addAdminUser,
+    removeAdminUser,
+  } = useKvkCms();
+
+  const [activeSubTab, setActiveSubTab] = useState<AdminTab>('pages');
+  const [statusMsg, setStatusMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  // Page & SiteConfig state
+  const [configForm, setConfigForm] = useState<SiteConfigData>(siteConfig);
+  useEffect(() => {
+    setConfigForm(siteConfig);
+  }, [siteConfig]);
+
+  // Major Event form state
+  const [editingEventId, setEditingEventId] = useState<string | null>(null);
+  const [eventForm, setEventForm] = useState<{
+    title: string;
+    date: string;
+    venue: string;
+    collaborators: string;
+    summary: string;
+    fullReport: string;
+    image: string;
+    customGraphic: 'none' | 'viksit-krishi';
+  }>({
+    title: '',
+    date: '',
+    venue: 'KVK Campus, Malangpora, Pulwama',
+    collaborators: 'KVK Pulwama (SKUAST-K)',
+    summary: '',
+    fullReport: '',
+    image: KVK_ASSETS.eventsSeminar,
+    customGraphic: 'none',
+  });
+
+  // Hero Slide form state
+  const [editingSlideId, setEditingSlideId] = useState<string | null>(null);
+  const [slideForm, setSlideForm] = useState<Omit<HeroSlideItem, 'id'>>({
+    kicker: 'SKUAST-KASHMIR · ICAR · PULWAMA VALLEY',
+    titleLine1: '',
+    titleLine2: '',
+    description: '',
+    image: KVK_ASSETS.saffronKarewa,
+    alt: 'Krishi Vigyan Kendra Pulwama field demonstration',
+    sortOrder: heroSlides.length + 1,
+  });
+
+  // Notice form state
+  const [editingNoticeId, setEditingNoticeId] = useState<string | null>(null);
+  const [noticeForm, setNoticeForm] = useState<{
+    title: string;
+    date: string;
+    category: NoticeItem['category'];
+  }>({
+    title: '',
+    date: new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' }),
+    category: 'Circular',
+  });
+
+  // Seed Stock form state
+  const [editingSeedId, setEditingSeedId] = useState<string | null>(null);
+  const [seedForm, setSeedForm] = useState<Omit<SeedStockItem, 'id'>>({
+    crop: '',
+    variety: '',
+    category: 'Certified Seed',
+    availableQty: '',
+    unitPrice: '',
+    unit: 'Kg',
+    season: 'Kharif 2026',
+    status: 'Available',
+  });
+
+  // Admin Users form state
+  const [newAdminUid, setNewAdminUid] = useState('');
+  const [newAdminEmail, setNewAdminEmail] = useState('');
+  const [newAdminName, setNewAdminName] = useState('');
+
+  useEffect(() => {
+    if (isAdmin && activeSubTab === 'admins') {
+      void loadAdmins();
+    }
+  }, [isAdmin, activeSubTab, loadAdmins]);
+
+  const showSuccess = (text: string) => {
+    setStatusMsg({ type: 'success', text });
+  };
+
+  const showError = (err: unknown, fallback: string) => {
+    const msg = err instanceof Error ? err.message : fallback;
+    setStatusMsg({ type: 'error', text: msg || fallback });
+  };
+
+  const handleGoogleSignIn = async () => {
+    setStatusMsg(null);
+    setBusyAction('signin');
+    try {
+      await signInAdminWithGoogle();
+    } catch (err) {
+      showError(err, 'Google sign-in could not be completed.');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleSeedContent = async () => {
+    setStatusMsg(null);
+    setBusyAction('seed');
+    try {
+      await seedDefaultContent();
+      showSuccess('Default KVK Pulwama pages, events, slides, notices, and seed stock synced to cloud database.');
+    } catch (err) {
+      showError(err, 'Failed to sync default content.');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleSaveSiteConfig = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setStatusMsg(null);
+    setBusyAction('save-config');
+    try {
+      await saveSiteConfig(configForm);
+      showSuccess('Homepage, Head Message, About text, Contact info, and KPI counters saved.');
+    } catch (err) {
+      showError(err, 'Could not save page settings. Check field lengths.');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const resetEventForm = () => {
+    setEditingEventId(null);
+    setEventForm({
+      title: '',
+      date: '',
+      venue: 'KVK Campus, Malangpora, Pulwama',
+      collaborators: 'KVK Pulwama (SKUAST-K)',
+      summary: '',
+      fullReport: '',
+      image: KVK_ASSETS.eventsSeminar,
+      customGraphic: 'none',
+    });
+  };
+
+  const startEditEvent = (evt: MajorEventItem) => {
+    setEditingEventId(evt.id);
+    setEventForm({
+      title: evt.title,
+      date: evt.date,
+      venue: evt.venue,
+      collaborators: evt.collaborators,
+      summary: evt.summary,
+      fullReport: evt.fullReport,
+      image: evt.image || KVK_ASSETS.eventsSeminar,
+      customGraphic: evt.customGraphic === 'viksit-krishi' ? 'viksit-krishi' : 'none',
+    });
+  };
+
+  const handleSaveEvent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setStatusMsg(null);
+    setBusyAction('save-event');
+    try {
+      await saveMajorEvent({
+        id: editingEventId ?? undefined,
+        title: eventForm.title,
+        date: eventForm.date,
+        venue: eventForm.venue,
+        collaborators: eventForm.collaborators,
+        summary: eventForm.summary,
+        fullReport: eventForm.fullReport,
+        image: eventForm.customGraphic === 'viksit-krishi' ? '' : eventForm.image,
+        customGraphic: eventForm.customGraphic === 'viksit-krishi' ? 'viksit-krishi' : undefined,
+      });
+      showSuccess(editingEventId ? 'Major Event updated.' : 'New Major Event published to portal.');
+      resetEventForm();
+    } catch (err) {
+      showError(err, 'Failed to save event. Ensure summary and full report are at least 10 characters.');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleDeleteEvent = async (id: string) => {
+    setStatusMsg(null);
+    setBusyAction(`del-${id}`);
+    try {
+      await deleteMajorEvent(id);
+      if (editingEventId === id) resetEventForm();
+      setConfirmDeleteId(null);
+      showSuccess('Event removed from portal.');
+    } catch (err) {
+      showError(err, 'Failed to delete event.');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const resetSlideForm = () => {
+    setEditingSlideId(null);
+    setSlideForm({
+      kicker: 'SKUAST-KASHMIR · ICAR · PULWAMA VALLEY',
+      titleLine1: '',
+      titleLine2: '',
+      description: '',
+      image: KVK_ASSETS.saffronKarewa,
+      alt: 'Krishi Vigyan Kendra Pulwama field demonstration',
+      sortOrder: heroSlides.length + 1,
+    });
+  };
+
+  const startEditSlide = (slide: HeroSlideItem) => {
+    setEditingSlideId(slide.id);
+    setSlideForm({
+      kicker: slide.kicker,
+      titleLine1: slide.titleLine1,
+      titleLine2: slide.titleLine2,
+      description: slide.description,
+      image: slide.image,
+      alt: slide.alt,
+      sortOrder: slide.sortOrder,
+    });
+  };
+
+  const handleSaveSlide = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setStatusMsg(null);
+    setBusyAction('save-slide');
+    try {
+      await saveHeroSlide({
+        id: editingSlideId ?? undefined,
+        ...slideForm,
+      });
+      showSuccess(editingSlideId ? 'Hero slide updated.' : 'New hero slide added to homepage carousel.');
+      resetSlideForm();
+    } catch (err) {
+      showError(err, 'Failed to save hero slide.');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleDeleteSlide = async (id: string) => {
+    setStatusMsg(null);
+    setBusyAction(`del-${id}`);
+    try {
+      await deleteHeroSlide(id);
+      if (editingSlideId === id) resetSlideForm();
+      setConfirmDeleteId(null);
+      showSuccess('Hero slide deleted.');
+    } catch (err) {
+      showError(err, 'Failed to delete slide.');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const resetNoticeForm = () => {
+    setEditingNoticeId(null);
+    setNoticeForm({
+      title: '',
+      date: new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' }),
+      category: 'Circular',
+    });
+  };
+
+  const handleSaveNotice = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setStatusMsg(null);
+    setBusyAction('save-notice');
+    try {
+      await saveNotice({
+        id: editingNoticeId ?? undefined,
+        title: noticeForm.title,
+        date: noticeForm.date,
+        category: noticeForm.category,
+      });
+      showSuccess(editingNoticeId ? 'Notice updated.' : 'Notice published to homepage ticker.');
+      resetNoticeForm();
+    } catch (err) {
+      showError(err, 'Failed to save notice.');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleDeleteNotice = async (id: string) => {
+    setStatusMsg(null);
+    setBusyAction(`del-${id}`);
+    try {
+      await deleteNotice(id);
+      if (editingNoticeId === id) resetNoticeForm();
+      setConfirmDeleteId(null);
+      showSuccess('Notice removed.');
+    } catch (err) {
+      showError(err, 'Failed to delete notice.');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const resetSeedForm = () => {
+    setEditingSeedId(null);
+    setSeedForm({
+      crop: '',
+      variety: '',
+      category: 'Certified Seed',
+      availableQty: '',
+      unitPrice: '',
+      unit: 'Kg',
+      season: 'Kharif 2026',
+      status: 'Available',
+    });
+  };
+
+  const startEditSeed = (seed: SeedStockItem) => {
+    setEditingSeedId(seed.id);
+    setSeedForm({
+      crop: seed.crop,
+      variety: seed.variety,
+      category: seed.category,
+      availableQty: seed.availableQty,
+      unitPrice: seed.unitPrice,
+      unit: seed.unit,
+      season: seed.season,
+      status: seed.status,
+    });
+  };
+
+  const handleSaveSeed = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setStatusMsg(null);
+    setBusyAction('save-seed');
+    try {
+      await saveSeedStockItem({
+        id: editingSeedId ?? undefined,
+        ...seedForm,
+      });
+      showSuccess(editingSeedId ? 'Seed inventory item updated.' : 'New seed stock item added.');
+      resetSeedForm();
+    } catch (err) {
+      showError(err, 'Failed to save seed inventory.');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleDeleteSeed = async (id: string) => {
+    setStatusMsg(null);
+    setBusyAction(`del-${id}`);
+    try {
+      await deleteSeedStockItem(id);
+      if (editingSeedId === id) resetSeedForm();
+      setConfirmDeleteId(null);
+      showSuccess('Seed inventory item removed.');
+    } catch (err) {
+      showError(err, 'Failed to delete seed item.');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleAddAdmin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setStatusMsg(null);
+    setBusyAction('add-admin');
+    try {
+      await addAdminUser(newAdminUid, newAdminEmail, newAdminName);
+      setNewAdminUid('');
+      setNewAdminEmail('');
+      setNewAdminName('');
+      showSuccess('Administrator added successfully.');
+    } catch (err) {
+      showError(err, 'Failed to add administrator. Check UID format.');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleRemoveAdmin = async (uid: string) => {
+    setStatusMsg(null);
+    setBusyAction(`del-admin-${uid}`);
+    try {
+      await removeAdminUser(uid);
+      setConfirmDeleteId(null);
+      showSuccess('Administrator removed.');
+    } catch (err) {
+      showError(err, 'Failed to remove administrator.');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  if (!authReady) {
+    return (
+      <div className="max-w-3xl mx-auto py-16 px-4 text-center">
+        <div className="bg-white rounded-xl border border-stone-200 p-8 shadow-xs">
+          <p className="text-sm font-medium text-stone-600">Checking KVK Pulwama administrator session...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="max-w-xl mx-auto py-12 px-4">
+        <div className="bg-white rounded-xl border border-[#e5decb] shadow-sm overflow-hidden">
+          <div className="bg-[#255234] text-white px-6 py-5 flex items-center gap-3">
+            <ShieldCheck className="w-6 h-6 text-[#e6b355] shrink-0" />
+            <div>
+              <h2 className="font-display text-lg font-bold">KVK Pulwama Admin Console</h2>
+              <p className="text-xs text-emerald-100">
+                Manage pages, Major Events, Hero banners, Notices, and Farm Seed Stock
+              </p>
+            </div>
+          </div>
+
+          <div className="p-6 space-y-5">
+            {statusMsg && (
+              <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-800 flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{statusMsg.text}</span>
+              </div>
+            )}
+
+            <p className="text-sm text-stone-700 leading-relaxed">
+              Sign in with the authorized KVK Pulwama Google account (<strong className="text-stone-900">pcpulwama@gmail.com</strong> or an authorized staff account) to publish events and edit portal pages.
+            </p>
+
+            <button
+              type="button"
+              onClick={handleGoogleSignIn}
+              disabled={busyAction === 'signin'}
+              className="w-full py-3 px-4 rounded-lg bg-[#255234] hover:bg-[#1b3c25] disabled:opacity-60 text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors shadow-xs"
+            >
+              <LogIn className="w-4 h-4 text-[#e6b355]" />
+              <span>{busyAction === 'signin' ? 'Signing in...' : 'Sign in with Google'}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isAdmin) {
+    return (
+      <div className="max-w-xl mx-auto py-12 px-4">
+        <div className="bg-white rounded-xl border border-amber-200 shadow-sm overflow-hidden">
+          <div className="bg-[#255234] text-white px-6 py-5 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <AlertTriangle className="w-6 h-6 text-[#e6b355] shrink-0" />
+              <div>
+                <h2 className="font-display text-lg font-bold">Administrator Authorization Required</h2>
+                <p className="text-xs text-emerald-100">Signed in as {user.email}</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => void signOutAdmin()}
+              className="px-3 py-1.5 rounded bg-white/10 hover:bg-white/20 text-xs font-semibold flex items-center gap-1.5"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Sign Out</span>
+            </button>
+          </div>
+
+          <div className="p-6 space-y-4 text-sm text-stone-700">
+            <p>
+              This account is not currently listed as a verified KVK Pulwama portal administrator.
+            </p>
+            <div className="bg-stone-50 border border-stone-200 rounded-lg p-3.5 text-xs space-y-1.5">
+              <div>
+                <strong>Account Email:</strong> {user.email || 'Unknown'}
+              </div>
+              <div>
+                <strong>Email Verified:</strong> {user.emailVerified ? 'Yes' : 'No'}
+              </div>
+              <div className="break-all">
+                <strong>User UID (share with primary admin to grant access):</strong> {user.uid}
+              </div>
+            </div>
+            <p className="text-xs text-stone-500">
+              To administer the portal directly, sign in with <strong>pcpulwama@gmail.com</strong> or ask the Programme Coordinator to add your UID under Admin Access.
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const subTabs: { id: AdminTab; label: string; icon: React.ReactNode }[] = [
+    { id: 'pages', label: 'Page Text & Stats', icon: <FileText className="w-4 h-4" /> },
+    { id: 'events', label: `Major Events (${majorEvents.length})`, icon: <Calendar className="w-4 h-4" /> },
+    { id: 'slides', label: `Hero Slides (${heroSlides.length})`, icon: <ImageIcon className="w-4 h-4" /> },
+    { id: 'notices', label: `Notices (${notices.length})`, icon: <Megaphone className="w-4 h-4" /> },
+    { id: 'seeds', label: `Seed Stock (${seedStock.length})`, icon: <Sprout className="w-4 h-4" /> },
+    { id: 'admins', label: 'Admin Access', icon: <Users className="w-4 h-4" /> },
+  ];
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+      {/* Top Admin Header */}
+      <div className="bg-[#255234] text-white rounded-xl p-5 sm:p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2 text-xs text-[#e6b355] font-bold uppercase tracking-wider">
+            <ShieldCheck className="w-4 h-4" />
+            <span>KVK Pulwama Content Management Console</span>
+          </div>
+          <h2 className="font-display text-xl sm:text-2xl font-bold">
+            Portal Editor &amp; Event Publisher
+          </h2>
+          <p className="text-xs text-emerald-100">
+            Signed in as <strong>{user.email}</strong> · Changes publish immediately to all visitors.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => void handleSeedContent()}
+            disabled={busyAction === 'seed'}
+            className="px-3.5 py-2 rounded-lg bg-[#e6b355] hover:bg-[#d8a03f] text-stone-950 text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+          >
+            <Database className="w-3.5 h-3.5" />
+            <span>
+              {busyAction === 'seed'
+                ? 'Syncing...'
+                : hasCustomFirestoreData
+                ? 'Reset / Sync Starter Content'
+                : 'Initialize Cloud Content'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void refreshCmsData()}
+            disabled={loadingCms}
+            className="px-3.5 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loadingCms ? 'animate-spin' : ''}`} />
+            <span>Refresh</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void signOutAdmin()}
+            className="px-3.5 py-2 rounded-lg bg-black/25 hover:bg-black/40 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span>Sign Out</span>
+          </button>
+        </div>
+      </div>
+
+      {/* First-time sync reminder */}
+      {!hasCustomFirestoreData && (
+        <div className="bg-amber-50 border border-amber-300 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-amber-950">
+          <div>
+            <strong>Cloud database not initialized yet:</strong> Currently displaying built-in starter content. Click <strong>Initialize Cloud Content</strong> to save the starter pages, slides, events, notices, and seed stock into Firestore so you can edit or delete any item individually.
+          </div>
+          <button
+            type="button"
+            onClick={() => void handleSeedContent()}
+            disabled={busyAction === 'seed'}
+            className="px-4 py-2 rounded-lg bg-[#255234] text-white font-bold whitespace-nowrap shrink-0 hover:bg-[#1b3c25]"
+          >
+            Initialize Now
+          </button>
+        </div>
+      )}
+
+      {/* Status Toast / Alert */}
+      {statusMsg && (
+        <div
+          className={`rounded-xl p-3.5 border flex items-center justify-between gap-3 text-xs font-medium ${
+            statusMsg.type === 'success'
+              ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+              : 'bg-red-50 border-red-300 text-red-900'
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            {statusMsg.type === 'success' ? (
+              <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
+            ) : (
+              <AlertTriangle className="w-4 h-4 text-red-700 shrink-0" />
+            )}
+            <span>{statusMsg.text}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setStatusMsg(null)}
+            className="p-1 hover:opacity-75"
+            aria-label="Dismiss notification"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Navigation Sub-Tabs */}
+      <div className="bg-white border border-stone-200 rounded-xl p-1.5 flex flex-wrap gap-1.5 shadow-xs">
+        {subTabs.map((tab) => {
+          const isActive = activeSubTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => {
+                setActiveSubTab(tab.id);
+                setConfirmDeleteId(null);
+              }}
+              className={`px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 ${
+                isActive
+                  ? 'bg-[#255234] text-[#e6b355]'
+                  : 'text-stone-700 hover:bg-stone-100'
+              }`}
+            >
+              {tab.icon}
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* TAB 1: PAGE TEXT & STATS */}
+      {activeSubTab === 'pages' && (
+        <form
+          onSubmit={handleSaveSiteConfig}
+          className="bg-white border border-stone-200 rounded-xl p-5 sm:p-6 space-y-6 shadow-xs"
+        >
+          <div className="border-b border-stone-200 pb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-base font-bold text-stone-900">
+                Homepage, Head Message, About &amp; Contact Settings
+              </h3>
+              <p className="text-xs text-stone-500">
+                Updates reflect across the Front Page, Welcome Section, About KVK Pulwama, Header, Contact page, and Footer.
+              </p>
+            </div>
+            <button
+              type="submit"
+              disabled={busyAction === 'save-config'}
+              className="px-5 py-2.5 rounded-lg bg-[#255234] hover:bg-[#1b3c25] disabled:opacity-60 text-white text-xs font-bold flex items-center gap-2 transition-colors"
+            >
+              <Save className="w-4 h-4 text-[#e6b355]" />
+              <span>{busyAction === 'save-config' ? 'Saving...' : 'Save Page Changes'}</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+            <div>
+              <label className="block font-bold text-stone-700 mb-1">Campus Short Heading</label>
+              <input
+                type="text"
+                required
+                minLength={2}
+                maxLength={100}
+                value={configForm.shortName}
+                onChange={(e) => setConfigForm({ ...configForm, shortName: e.target.value })}
+                className="w-full px-3 py-2 border border-stone-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-[#255234]"
+              />
+            </div>
+
+            <div>
+              <label className="block font-bold text-stone-700 mb-1">Official Email</label>
+              <input
+                type="email"
+                required
+                minLength={5}
+                maxLength={120}
+                value={configForm.email}
+                onChange={(e) => setConfigForm({ ...configForm, email: e.target.value })}
+                className="w-full px-3 py-2 border border-stone-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-[#255234]"
+              />
+            </div>
+
+            <div className="md:col-span-2">
+              <label className="block font-bold text-stone-700 mb-1">
+                NARS Institutional Overview Statement (Front Page &amp; Footer)
+              </label>
+              <textarea
+                rows={3}
+                required
+                minLength={10}
+                maxLength={800}
+                value={configForm.narsStatement}
+                onChange={(e) => setConfigForm({ ...configForm, narsStatement: e.target.value })}
+                className="w-full px-3 py-2 border border-stone-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-[#255234]"
+              />
+            </div>
+
+            <div>
+              <label className="block font-bold text-stone-700 mb-1">Head / Programme Coordinator Name</label>
+              <input
+                type="text"
+                required
+                minLength={2}
+                maxLength={120}
+                value={configForm.headName}
+                onChange={(e) => setConfigForm({ ...configForm, headName: e.target.value })}
+                className="w-full px-3 py-2 border border-stone-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-[#255234]"
+              />
+            </div>
+
+            <div>
+              <label className="block font-bold text-stone-700 mb-1">Head Designation / Title</label>
+              <input
+                type="text"
+                required
+                minLength={2}
+                maxLength={150}
+                value={configForm.headRole}
+                onChange={(e) => setConfigForm({ ...configForm, headRole: e.target.value })}
+                className="w-full px-3 py-2 border border-stone-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-[#255234]"
+              />
+            </div>
+
+            <div className="md:col-span-2">
+              <label className="block font-bold text-stone-700 mb-1">
+                Message From Head KVK Pulwama (Displayed in Video Caption &amp; Transcript Modal)
+              </label>
+              <textarea
+                rows={3}
+                required
+                minLength={10}
+                maxLength={2000}
+                value={configForm.headMessage}
+                onChange={(e) => setConfigForm({ ...configForm, headMessage: e.target.value })}
+                className="w-full px-3 py-2 border border-stone-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-[#255234]"
+              />
+            </div>
+
+            <div className="md:col-span-2">
+              <label className="block font-bold text-stone-700 mb-1">
+                About Page — Genesis &amp; Historical Background
+              </label>
+              <textarea
+                rows={3}
+                required
+                minLength={10}
+                maxLength={2000}
+                value={configForm.aboutGenesis}
+                onChange={(e) => setConfigForm({ ...configForm, aboutGenesis: e.target.value })}
+                className="w-full px-3 py-2 border border-stone-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-[#255234]"
+              />
+            </div>
+
+            <div>
+              <label className="block font-bold text-stone-700 mb-1">Office Landline</label>
+              <input
+                type="text"
+                required
+                minLength={5}
+                maxLength={40}
+                value={configForm.phone}
+                onChange={(e) => setConfigForm({ ...configForm, phone: e.target.value })}
+                className="w-full px-3 py-2 border border-stone-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-[#255234]"
+              />
+            </div>
+
+            <div>
+              <label className="block font-bold text-stone-700 mb-1">Mobile / Helpline</label>
+              <input
+                type="text"
+                required
+                minLength={5}
+                maxLength={40}
+                value={configForm.mobile}
+                onChange={(e) => setConfigForm({ ...configForm, mobile: e.target.value })}
+                className="w-full px-3 py-2 border border-stone-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-[#255234]"
+              />
+            </div>
+
+            <div>
+              <label className="block font-bold text-stone-700 mb-1">Campus Address</label>
+              <input
+                type="text"
+                required
+                minLength={5}
+                maxLength={300}
+                value={configForm.address}
+                onChange={(e) => setConfigForm({ ...configForm, address: e.target.value })}
+                className="w-full px-3 py-2 border border-stone-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-[#255234]"
+              />
+            </div>
+
+            <div>
+              <label className="block font-bold text-stone-700 mb-1">Office Working Hours</label>
+              <input
+                type="text"
+                required
+                minLength={5}
+                maxLength={160}
+                value={configForm.hours}
+                onChange={(e) => setConfigForm({ ...configForm, hours: e.target.value })}
+                className="w-full px-3 py-2 border border-stone-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-[#255234]"
+              />
+            </div>
+          </div>
+
+          <div className="border-t border-stone-200 pt-5 space-y-3">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-stone-600">
+              Front Page Impact Metrics
+            </h4>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
+              <div>
+                <label className="block font-semibold text-stone-600 mb-1">Farmers Trained</label>
+                <input
+                  type="text"
+                  required
+                  maxLength={30}
+                  value={configForm.farmersTrained}
+                  onChange={(e) => setConfigForm({ ...configForm, farmersTrained: e.target.value })}
+                  className="w-full px-2.5 py-1.5 border border-stone-300 rounded-lg tabular-nums font-bold"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-stone-600 mb-1">FLDs Conducted</label>
+                <input
+                  type="text"
+                  required
+                  maxLength={30}
+                  value={configForm.fldConducted}
+                  onChange={(e) => setConfigForm({ ...configForm, fldConducted: e.target.value })}
+                  className="w-full px-2.5 py-1.5 border border-stone-300 rounded-lg tabular-nums font-bold"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-stone-600 mb-1">Soil Health Cards</label>
+                <input
+                  type="text"
+                  required
+                  maxLength={30}
+                  value={configForm.soilSamplesTested}
+                  onChange={(e) => setConfigForm({ ...configForm, soilSamplesTested: e.target.value })}
+                  className="w-full px-2.5 py-1.5 border border-stone-300 rounded-lg tabular-nums font-bold"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-stone-600 mb-1">Seed Produced</label>
+                <input
+                  type="text"
+                  required
+                  maxLength={30}
+                  value={configForm.seedSuppliedQuintals}
+                  onChange={(e) => setConfigForm({ ...configForm, seedSuppliedQuintals: e.target.value })}
+                  className="w-full px-2.5 py-1.5 border border-stone-300 rounded-lg tabular-nums font-bold"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-stone-600 mb-1">Villages Covered</label>
+                <input
+                  type="text"
+                  required
+                  maxLength={30}
+                  value={configForm.villagesAdopted}
+                  onChange={(e) => setConfigForm({ ...configForm, villagesAdopted: e.target.value })}
+                  className="w-full px-2.5 py-1.5 border border-stone-300 rounded-lg tabular-nums font-bold"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-stone-600 mb-1">Extension Events</label>
+                <input
+                  type="text"
+                  required
+                  maxLength={30}
+                  value={configForm.extensionActivities}
+                  onChange={(e) => setConfigForm({ ...configForm, extensionActivities: e.target.value })}
+                  className="w-full px-2.5 py-1.5 border border-stone-300 rounded-lg tabular-nums font-bold"
+                />
+              </div>
+            </div>
+          </div>
+        </form>
+      )}
+
+      {/* TAB 2: MAJOR EVENTS MANAGER */}
+      {activeSubTab === 'events' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Upload / Edit Form */}
+          <form
+            onSubmit={handleSaveEvent}
+            className="lg:col-span-5 bg-white border border-stone-200 rounded-xl p-5 space-y-4 shadow-xs text-xs"
+          >
+            <div className="flex items-center justify-between border-b border-stone-200 pb-3">
+              <h3 className="text-sm font-bold text-stone-900">
+                {editingEventId ? 'Edit Major Event' : 'Upload New Major Event'}
+              </h3>
+              {editingEventId && (
+                <button
+                  type="button"
+                  onClick={resetEventForm}
+                  className="text-xs font-semibold text-stone-600 hover:text-stone-900"
+                >
+                  Cancel Edit
+                </button>
+              )}
+            </div>
+
+            <div>
+              <label className="block font-bold text-stone-700 mb-1">Event Title *</label>
+              <input
+                type="text"
+                required
+                minLength={3}
+                maxLength={180}
+                placeholder="e.g. Kisan Mela & Apple Pruning Workshop 2026"
+                value={eventForm.title}
+                onChange={(e) => setEventForm({ ...eventForm, title: e.target.value })}
+                className="w-full px-3 py-2 border border-stone-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-[#255234]"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block font-bold text-stone-700 mb-1">Event Date *</label>
+                <input
+                  type="text"
+                  required
+                  minLength={2}
+                  maxLength={80}
+                  placeholder="e.g. 24 August 2026"
+                  value={eventForm.date}
+                  onChange={(e) => setEventForm({ ...eventForm, date: e.target.value })}
+                  className="w-full px-3 py-2 border border-stone-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-[#255234]"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-stone-700 mb-1">Venue *</label>
+                <input
+                  type="text"
+                  required
+                  minLength={2}
+                  maxLength={200}
+                  value={eventForm.venue}
+                  onChange={(e) => setEventForm({ ...eventForm, venue: e.target.value })}
+                  className="w-full px-3 py-2 border border-stone-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-[#255234]"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block font-bold text-stone-700 mb-1">Organised / Collaborating Agencies *</label>
+              <input
+                type="text"
+                required
+                minLength={2}
+                maxLength={250}
+                value={eventForm.collaborators}
+                onChange={(e) => setEventForm({ ...eventForm, collaborators: e.target.value })}
+                className="w-full px-3 py-2 border border-stone-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-[#255234]"
+              />
+            </div>
+
+            <div>
+              <label className="block font-bold text-stone-700 mb-1">Card Visual Style</label>
+              <select
+                value={eventForm.customGraphic}
+                onChange={(e) =>
+                  setEventForm({
+                    ...eventForm,
+                    customGraphic: e.target.value === 'viksit-krishi' ? 'viksit-krishi' : 'none',
+                  })
+                }
+                className="w-full px-3 py-2 border border-stone-300 rounded-lg bg-white"
+              >
+                <option value="none">Event Photograph</option>
+                <option value="viksit-krishi">Viksit Krishi Sankalp Abhiyan Official Banner</option>
+              </select>
+            </div>
+
+            {eventForm.customGraphic === 'none' && (
+              <div className="space-y-2">
+                <label className="block font-bold text-stone-700">
+                  Select Campus Photo or Paste Image URL
+                </label>
+                <select
+                  value={PRESET_PHOTOS.some((p) => p.url === eventForm.image) ? eventForm.image : ''}
+                  onChange={(e) => {
+                    if (e.target.value) setEventForm({ ...eventForm, image: e.target.value });
+                  }}
+                  className="w-full px-3 py-2 border border-stone-300 rounded-lg bg-white"
+                >
+                  <option value="">-- Choose KVK Photo Preset --</option>
+                  {PRESET_PHOTOS.map((p) => (
+                    <option key={p.url} value={p.url}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="text"
+                  maxLength={500}
+                  placeholder="Or paste public photo URL (https://...)"
+                  value={eventForm.image}
+                  onChange={(e) => setEventForm({ ...eventForm, image: e.target.value })}
+                  className="w-full px-3 py-2 border border-stone-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-[#255234]"
+                />
+                {eventForm.image && (
+                  <div className="aspect-16/9 rounded-lg overflow-hidden border border-stone-200 bg-stone-100">
+                    <img
+                      src={eventForm.image}
+                      alt="Event preview"
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div>
+              <label className="block font-bold text-stone-700 mb-1">Short Summary (10–800 chars) *</label>
+              <textarea
+                rows={3}
+                required
+                minLength={10}
+                maxLength={800}
+                placeholder="Brief summary displayed on the event card..."
+                value={eventForm.summary}
+                onChange={(e) => setEventForm({ ...eventForm, summary: e.target.value })}
+                className="w-full px-3 py-2 border border-stone-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-[#255234]"
+              />
+            </div>
+
+            <div>
+              <label className="block font-bold text-stone-700 mb-1">Full Event Report (10–2500 chars) *</label>
+              <textarea
+                rows={4}
+                required
+                minLength={10}
+                maxLength={2500}
+                placeholder="Complete report shown when visitors click an event card..."
+                value={eventForm.fullReport}
+                onChange={(e) => setEventForm({ ...eventForm, fullReport: e.target.value })}
+                className="w-full px-3 py-2 border border-stone-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-[#255234]"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={busyAction === 'save-event'}
+              className="w-full py-2.5 rounded-lg bg-[#255234] hover:bg-[#1b3c25] disabled:opacity-60 text-white font-bold flex items-center justify-center gap-2 transition-colors"
+            >
+              {editingEventId ? <Save className="w-4 h-4 text-[#e6b355]" /> : <Plus className="w-4 h-4 text-[#e6b355]" />}
+              <span>
+                {busyAction === 'save-event'
+                  ? 'Publishing...'
+                  : editingEventId
+                  ? 'Save Event Changes'
+                  : 'Publish Major Event'}
+              </span>
+            </button>
+          </form>
+
+          {/* Existing Events List */}
+          <div className="lg:col-span-7 bg-white border border-stone-200 rounded-xl p-5 space-y-4 shadow-xs">
+            <h3 className="text-sm font-bold text-stone-900 border-b border-stone-200 pb-3">
+              Published Major Events ({majorEvents.length})
+            </h3>
+            <div className="space-y-3">
+              {majorEvents.map((evt) => (
+                <div
+                  key={evt.id}
+                  className="border border-stone-200 rounded-lg p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-stone-50"
+                >
+                  <div className="space-y-1 min-w-0">
+                    <div className="text-xs font-bold text-[#255234]">{evt.date} · {evt.venue}</div>
+                    <h4 className="text-sm font-bold text-stone-900 truncate">{evt.title}</h4>
+                    <p className="text-xs text-stone-600 line-clamp-2">{evt.summary}</p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => startEditEvent(evt)}
+                      className="px-2.5 py-1.5 rounded border border-stone-300 hover:bg-stone-100 text-xs font-semibold text-stone-700 flex items-center gap-1"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                      <span>Edit</span>
+                    </button>
+                    {confirmDeleteId === evt.id ? (
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteEvent(evt.id)}
+                          disabled={busyAction === `del-${evt.id}`}
+                          className="px-2.5 py-1.5 rounded bg-red-600 hover:bg-red-700 text-white text-xs font-bold"
+                        >
+                          Confirm
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="px-2 py-1.5 rounded text-xs text-stone-600 hover:bg-stone-200"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(evt.id)}
+                        className="px-2.5 py-1.5 rounded border border-red-200 hover:bg-red-50 text-xs font-semibold text-red-700 flex items-center gap-1"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Delete</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: HERO SLIDER MANAGER */}
+      {activeSubTab === 'slides' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <form
+            onSubmit={handleSaveSlide}
+            className="lg:col-span-5 bg-white border border-stone-200 rounded-xl p-5 space-y-4 shadow-xs text-xs"
+          >
+            <div className="flex items-center justify-between border-b border-stone-200 pb-3">
+              <h3 className="text-sm font-bold text-stone-900">
+                {editingSlideId ? 'Edit Hero Slide' : 'Add Homepage Hero Slide'}
+              </h3>
+              {editingSlideId && (
+                <button
+                  type="button"
+                  onClick={resetSlideForm}
+                  className="text-xs font-semibold text-stone-600 hover:text-stone-900"
+                >
+                  Cancel Edit
+                </button>
+              )}
+            </div>
+
+            <div>
+              <label className="block font-bold text-stone-700 mb-1">Kicker Line *</label>
+              <input
+                type="text"
+                required
+                minLength={2}
+                maxLength={140}
+                value={slideForm.kicker}
+                onChange={(e) => setSlideForm({ ...slideForm, kicker: e.target.value })}
+                className="w-full px-3 py-2 border border-stone-300 rounded-lg"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block font-bold text-stone-700 mb-1">Title Line 1 (White) *</label>
+                <input
+                  type="text"
+                  required
+                  minLength={2}
+                  maxLength={100}
+                  value={slideForm.titleLine1}
+                  onChange={(e) => setSlideForm({ ...slideForm, titleLine1: e.target.value })}
+                  className="w-full px-3 py-2 border border-stone-300 rounded-lg"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-stone-700 mb-1">Title Line 2 (Gold) *</label>
+                <input
+                  type="text"
+                  required
+                  minLength={1}
+                  maxLength={100}
+                  value={slideForm.titleLine2}
+                  onChange={(e) => setSlideForm({ ...slideForm, titleLine2: e.target.value })}
+                  className="w-full px-3 py-2 border border-stone-300 rounded-lg"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block font-bold text-stone-700 mb-1">Description *</label>
+              <textarea
+                rows={3}
+                required
+                minLength={5}
+                maxLength={400}
+                value={slideForm.description}
+                onChange={(e) => setSlideForm({ ...slideForm, description: e.target.value })}
+                className="w-full px-3 py-2 border border-stone-300 rounded-lg"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="sm:col-span-2">
+                <label className="block font-bold text-stone-700 mb-1">Photo Preset</label>
+                <select
+                  value={PRESET_PHOTOS.some((p) => p.url === slideForm.image) ? slideForm.image : ''}
+                  onChange={(e) => {
+                    if (e.target.value) setSlideForm({ ...slideForm, image: e.target.value });
+                  }}
+                  className="w-full px-3 py-2 border border-stone-300 rounded-lg bg-white"
+                >
+                  <option value="">-- Choose Photo --</option>
+                  {PRESET_PHOTOS.map((p) => (
+                    <option key={p.url} value={p.url}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-bold text-stone-700 mb-1">Order *</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={1000}
+                  required
+                  value={slideForm.sortOrder}
+                  onChange={(e) => setSlideForm({ ...slideForm, sortOrder: Number(e.target.value) })}
+                  className="w-full px-3 py-2 border border-stone-300 rounded-lg tabular-nums"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block font-bold text-stone-700 mb-1">Banner Image Path / URL *</label>
+              <input
+                type="text"
+                required
+                minLength={5}
+                maxLength={500}
+                value={slideForm.image}
+                onChange={(e) => setSlideForm({ ...slideForm, image: e.target.value })}
+                className="w-full px-3 py-2 border border-stone-300 rounded-lg"
+              />
+            </div>
+
+            <div>
+              <label className="block font-bold text-stone-700 mb-1">Image Alt Description *</label>
+              <input
+                type="text"
+                required
+                minLength={2}
+                maxLength={200}
+                value={slideForm.alt}
+                onChange={(e) => setSlideForm({ ...slideForm, alt: e.target.value })}
+                className="w-full px-3 py-2 border border-stone-300 rounded-lg"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={busyAction === 'save-slide'}
+              className="w-full py-2.5 rounded-lg bg-[#255234] hover:bg-[#1b3c25] disabled:opacity-60 text-white font-bold flex items-center justify-center gap-2"
+            >
+              {editingSlideId ? <Save className="w-4 h-4 text-[#e6b355]" /> : <Plus className="w-4 h-4 text-[#e6b355]" />}
+              <span>{editingSlideId ? 'Update Hero Slide' : 'Add Hero Slide'}</span>
+            </button>
+          </form>
+
+          <div className="lg:col-span-7 bg-white border border-stone-200 rounded-xl p-5 space-y-4 shadow-xs">
+            <h3 className="text-sm font-bold text-stone-900 border-b border-stone-200 pb-3">
+              Active Homepage Slides ({heroSlides.length})
+            </h3>
+            <div className="space-y-3">
+              {heroSlides.map((slide) => (
+                <div
+                  key={slide.id}
+                  className="border border-stone-200 rounded-lg p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <img
+                      src={slide.image}
+                      alt={slide.alt}
+                      referrerPolicy="no-referrer"
+                      className="w-20 h-14 object-cover rounded border border-stone-200 shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <div className="text-[11px] font-bold text-[#8c5d22] uppercase">
+                        Order #{slide.sortOrder} · {slide.kicker}
+                      </div>
+                      <h4 className="text-sm font-bold text-stone-900 truncate">
+                        {slide.titleLine1} {slide.titleLine2}
+                      </h4>
+                      <p className="text-xs text-stone-600 line-clamp-1">{slide.description}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => startEditSlide(slide)}
+                      className="px-2.5 py-1.5 rounded border border-stone-300 hover:bg-stone-100 text-xs font-semibold"
+                    >
+                      Edit
+                    </button>
+                    {confirmDeleteId === slide.id ? (
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteSlide(slide.id)}
+                          className="px-2.5 py-1.5 rounded bg-red-600 text-white text-xs font-bold"
+                        >
+                          Confirm
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="px-2 py-1.5 rounded text-xs text-stone-600"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(slide.id)}
+                        className="px-2.5 py-1.5 rounded border border-red-200 hover:bg-red-50 text-xs font-semibold text-red-700"
+                      >
+                        Delete
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: NOTICES & CIRCULARS */}
+      {activeSubTab === 'notices' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <form
+            onSubmit={handleSaveNotice}
+            className="lg:col-span-5 bg-white border border-stone-200 rounded-xl p-5 space-y-4 shadow-xs text-xs"
+          >
+            <div className="flex items-center justify-between border-b border-stone-200 pb-3">
+              <h3 className="text-sm font-bold text-stone-900">
+                {editingNoticeId ? 'Edit Notice' : 'Publish Ticker Notice / Circular'}
+              </h3>
+              {editingNoticeId && (
+                <button
+                  type="button"
+                  onClick={resetNoticeForm}
+                  className="text-xs font-semibold text-stone-600 hover:text-stone-900"
+                >
+                  Cancel
+                </button>
+              )}
+            </div>
+
+            <div>
+              <label className="block font-bold text-stone-700 mb-1">Notice Headline (5–260 chars) *</label>
+              <textarea
+                rows={3}
+                required
+                minLength={5}
+                maxLength={260}
+                placeholder="e.g. Applications invited for Mushroom Cultivation Training at KVK Malangpora..."
+                value={noticeForm.title}
+                onChange={(e) => setNoticeForm({ ...noticeForm, title: e.target.value })}
+                className="w-full px-3 py-2 border border-stone-300 rounded-lg"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block font-bold text-stone-700 mb-1">Date *</label>
+                <input
+                  type="text"
+                  required
+                  minLength={3}
+                  maxLength={60}
+                  value={noticeForm.date}
+                  onChange={(e) => setNoticeForm({ ...noticeForm, date: e.target.value })}
+                  className="w-full px-3 py-2 border border-stone-300 rounded-lg"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-stone-700 mb-1">Category *</label>
+                <select
+                  value={noticeForm.category}
+                  onChange={(e) =>
+                    setNoticeForm({
+                      ...noticeForm,
+                      category: e.target.value as NoticeItem['category'],
+                    })
+                  }
+                  className="w-full px-3 py-2 border border-stone-300 rounded-lg bg-white"
+                >
+                  <option value="Circular">Circular</option>
+                  <option value="Advisory">Advisory</option>
+                  <option value="Event">Event</option>
+                  <option value="Tender">Tender</option>
+                  <option value="Recruitment">Recruitment</option>
+                </select>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={busyAction === 'save-notice'}
+              className="w-full py-2.5 rounded-lg bg-[#255234] hover:bg-[#1b3c25] text-white font-bold flex items-center justify-center gap-2"
+            >
+              {editingNoticeId ? <Save className="w-4 h-4 text-[#e6b355]" /> : <Plus className="w-4 h-4 text-[#e6b355]" />}
+              <span>{editingNoticeId ? 'Update Notice' : 'Publish Notice'}</span>
+            </button>
+          </form>
+
+          <div className="lg:col-span-7 bg-white border border-stone-200 rounded-xl p-5 space-y-4 shadow-xs">
+            <h3 className="text-sm font-bold text-stone-900 border-b border-stone-200 pb-3">
+              Live Ticker Announcements ({notices.length})
+            </h3>
+            <div className="space-y-2.5">
+              {notices.map((n) => (
+                <div
+                  key={n.id}
+                  className="border border-stone-200 rounded-lg p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="space-y-1 min-w-0">
+                    <div className="text-[11px] font-bold text-[#8c5d22] uppercase">
+                      {n.category} · {n.date}
+                    </div>
+                    <p className="text-xs font-semibold text-stone-900">{n.title}</p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingNoticeId(n.id);
+                        setNoticeForm({ title: n.title, date: n.date, category: n.category });
+                      }}
+                      className="px-2.5 py-1.5 rounded border border-stone-300 hover:bg-stone-100 text-xs font-semibold"
+                    >
+                      Edit
+                    </button>
+                    {confirmDeleteId === n.id ? (
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteNotice(n.id)}
+                          className="px-2.5 py-1.5 rounded bg-red-600 text-white text-xs font-bold"
+                        >
+                          Confirm
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="px-2 py-1.5 rounded text-xs text-stone-600"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(n.id)}
+                        className="px-2.5 py-1.5 rounded border border-red-200 hover:bg-red-50 text-xs font-semibold text-red-700"
+                      >
+                        Delete
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 5: SEED STOCK MANAGER */}
+      {activeSubTab === 'seeds' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <form
+            onSubmit={handleSaveSeed}
+            className="lg:col-span-4 bg-white border border-stone-200 rounded-xl p-5 space-y-3.5 shadow-xs text-xs"
+          >
+            <div className="flex items-center justify-between border-b border-stone-200 pb-3">
+              <h3 className="text-sm font-bold text-stone-900">
+                {editingSeedId ? 'Update Seed Item' : 'Add Seed / Planting Stock'}
+              </h3>
+              {editingSeedId && (
+                <button
+                  type="button"
+                  onClick={resetSeedForm}
+                  className="text-xs font-semibold text-stone-600 hover:text-stone-900"
+                >
+                  Cancel
+                </button>
+              )}
+            </div>
+
+            <div>
+              <label className="block font-bold text-stone-700 mb-1">Crop / Input *</label>
+              <input
+                type="text"
+                required
+                minLength={2}
+                maxLength={100}
+                placeholder="e.g. Paddy / Rice"
+                value={seedForm.crop}
+                onChange={(e) => setSeedForm({ ...seedForm, crop: e.target.value })}
+                className="w-full px-3 py-2 border border-stone-300 rounded-lg"
+              />
+            </div>
+
+            <div>
+              <label className="block font-bold text-stone-700 mb-1">Variety / Specification *</label>
+              <input
+                type="text"
+                required
+                minLength={2}
+                maxLength={180}
+                placeholder="e.g. Shalimar Rice-4 (SR-4)"
+                value={seedForm.variety}
+                onChange={(e) => setSeedForm({ ...seedForm, variety: e.target.value })}
+                className="w-full px-3 py-2 border border-stone-300 rounded-lg"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block font-bold text-stone-700 mb-1">Seed Class *</label>
+                <select
+                  value={seedForm.category}
+                  onChange={(e) =>
+                    setSeedForm({
+                      ...seedForm,
+                      category: e.target.value as SeedStockItem['category'],
+                    })
+                  }
+                  className="w-full px-3 py-2 border border-stone-300 rounded-lg bg-white"
+                >
+                  <option value="Breeder Seed">Breeder Seed</option>
+                  <option value="Foundation Seed">Foundation Seed</option>
+                  <option value="Certified Seed">Certified Seed</option>
+                  <option value="Planting Material">Planting Material</option>
+                  <option value="Bio-Control / Compost">Bio-Control / Compost</option>
+                </select>
+              </div>
+              <div>
+                <label className="block font-bold text-stone-700 mb-1">Status *</label>
+                <select
+                  value={seedForm.status}
+                  onChange={(e) =>
+                    setSeedForm({
+                      ...seedForm,
+                      status: e.target.value as SeedStockItem['status'],
+                    })
+                  }
+                  className="w-full px-3 py-2 border border-stone-300 rounded-lg bg-white"
+                >
+                  <option value="Available">Available</option>
+                  <option value="Limited Stock">Limited Stock</option>
+                  <option value="Booking Open">Booking Open</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block font-bold text-stone-700 mb-1">Available Qty *</label>
+                <input
+                  type="text"
+                  required
+                  maxLength={60}
+                  placeholder="e.g. 65 Quintals"
+                  value={seedForm.availableQty}
+                  onChange={(e) => setSeedForm({ ...seedForm, availableQty: e.target.value })}
+                  className="w-full px-3 py-2 border border-stone-300 rounded-lg"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-stone-700 mb-1">Rate *</label>
+                <input
+                  type="text"
+                  required
+                  maxLength={40}
+                  placeholder="e.g. ₹ 42 / kg"
+                  value={seedForm.unitPrice}
+                  onChange={(e) => setSeedForm({ ...seedForm, unitPrice: e.target.value })}
+                  className="w-full px-3 py-2 border border-stone-300 rounded-lg"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block font-bold text-stone-700 mb-1">Unit *</label>
+                <input
+                  type="text"
+                  required
+                  maxLength={30}
+                  placeholder="Kg / Plant / Bag"
+                  value={seedForm.unit}
+                  onChange={(e) => setSeedForm({ ...seedForm, unit: e.target.value })}
+                  className="w-full px-3 py-2 border border-stone-300 rounded-lg"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-stone-700 mb-1">Season *</label>
+                <input
+                  type="text"
+                  required
+                  minLength={2}
+                  maxLength={80}
+                  placeholder="Kharif 2026"
+                  value={seedForm.season}
+                  onChange={(e) => setSeedForm({ ...seedForm, season: e.target.value })}
+                  className="w-full px-3 py-2 border border-stone-300 rounded-lg"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={busyAction === 'save-seed'}
+              className="w-full py-2.5 rounded-lg bg-[#255234] hover:bg-[#1b3c25] text-white font-bold flex items-center justify-center gap-2"
+            >
+              {editingSeedId ? <Save className="w-4 h-4 text-[#e6b355]" /> : <Plus className="w-4 h-4 text-[#e6b355]" />}
+              <span>{editingSeedId ? 'Save Stock Item' : 'Add Seed Stock'}</span>
+            </button>
+          </form>
+
+          <div className="lg:col-span-8 bg-white border border-stone-200 rounded-xl p-5 space-y-4 shadow-xs">
+            <h3 className="text-sm font-bold text-stone-900 border-b border-stone-200 pb-3">
+              Instructional Farm Seed &amp; Planting Material ({seedStock.length})
+            </h3>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-stone-100 text-stone-700 font-bold uppercase text-[11px]">
+                  <tr>
+                    <th className="py-2.5 px-3">Crop &amp; Variety</th>
+                    <th className="py-2.5 px-3">Stock</th>
+                    <th className="py-2.5 px-3">Rate</th>
+                    <th className="py-2.5 px-3">Status</th>
+                    <th className="py-2.5 px-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-stone-200">
+                  {seedStock.map((s) => (
+                    <tr key={s.id} className="hover:bg-stone-50">
+                      <td className="py-2.5 px-3">
+                        <div className="font-bold text-stone-900">{s.crop}</div>
+                        <div className="text-[11px] text-stone-600">{s.variety}</div>
+                      </td>
+                      <td className="py-2.5 px-3 font-semibold text-emerald-800">{s.availableQty}</td>
+                      <td className="py-2.5 px-3 font-bold tabular-nums">{s.unitPrice}</td>
+                      <td className="py-2.5 px-3">{s.status}</td>
+                      <td className="py-2.5 px-3 text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => startEditSeed(s)}
+                            className="px-2 py-1 rounded border border-stone-300 hover:bg-stone-100 font-semibold"
+                          >
+                            Edit
+                          </button>
+                          {confirmDeleteId === s.id ? (
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteSeed(s.id)}
+                              className="px-2 py-1 rounded bg-red-600 text-white font-bold"
+                            >
+                              Confirm
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(s.id)}
+                              className="px-2 py-1 rounded border border-red-200 text-red-700 hover:bg-red-50 font-semibold"
+                            >
+                              Delete
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 6: ADMIN ACCESS MANAGEMENT */}
+      {activeSubTab === 'admins' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <form
+            onSubmit={handleAddAdmin}
+            className="lg:col-span-5 bg-white border border-stone-200 rounded-xl p-5 space-y-4 shadow-xs text-xs"
+          >
+            <h3 className="text-sm font-bold text-stone-900 border-b border-stone-200 pb-3">
+              Grant Portal Admin Access
+            </h3>
+            <p className="text-stone-600 leading-relaxed">
+              Primary office email <strong>pcpulwama@gmail.com</strong> always has administrator rights. Add additional KVK Pulwama scientists or staff using their Firebase User UID.
+            </p>
+            <div>
+              <label className="block font-bold text-stone-700 mb-1">Firebase User UID *</label>
+              <input
+                type="text"
+                required
+                minLength={6}
+                maxLength={128}
+                placeholder="Paste user UID shown on their Admin Login screen"
+                value={newAdminUid}
+                onChange={(e) => setNewAdminUid(e.target.value)}
+                className="w-full px-3 py-2 border border-stone-300 rounded-lg"
+              />
+            </div>
+            <div>
+              <label className="block font-bold text-stone-700 mb-1">Staff Email *</label>
+              <input
+                type="email"
+                required
+                maxLength={120}
+                placeholder="scientist@skuastkashmir.ac.in"
+                value={newAdminEmail}
+                onChange={(e) => setNewAdminEmail(e.target.value)}
+                className="w-full px-3 py-2 border border-stone-300 rounded-lg"
+              />
+            </div>
+            <div>
+              <label className="block font-bold text-stone-700 mb-1">Display Name *</label>
+              <input
+                type="text"
+                required
+                minLength={2}
+                maxLength={100}
+                placeholder="Dr. Shahida Altaf"
+                value={newAdminName}
+                onChange={(e) => setNewAdminName(e.target.value)}
+                className="w-full px-3 py-2 border border-stone-300 rounded-lg"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={busyAction === 'add-admin'}
+              className="w-full py-2.5 rounded-lg bg-[#255234] hover:bg-[#1b3c25] text-white font-bold flex items-center justify-center gap-2"
+            >
+              <Plus className="w-4 h-4 text-[#e6b355]" />
+              <span>Authorize Administrator</span>
+            </button>
+          </form>
+
+          <div className="lg:col-span-7 bg-white border border-stone-200 rounded-xl p-5 space-y-4 shadow-xs">
+            <h3 className="text-sm font-bold text-stone-900 border-b border-stone-200 pb-3">
+              Authorized Staff Accounts
+            </h3>
+            <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
+              <strong>Primary Bootstrapped Office Account:</strong> pcpulwama@gmail.com (Always active)
+            </div>
+            {admins.length === 0 ? (
+              <p className="text-xs text-stone-500 py-4">No additional staff UIDs registered yet.</p>
+            ) : (
+              <div className="space-y-2.5">
+                {admins.map((a) => (
+                  <div
+                    key={a.uid}
+                    className="border border-stone-200 rounded-lg p-3 flex items-center justify-between gap-3 text-xs"
+                  >
+                    <div>
+                      <div className="font-bold text-stone-900">{a.displayName}</div>
+                      <div className="text-stone-600">{a.email}</div>
+                      <div className="text-[11px] text-stone-400">UID: {a.uid}</div>
+                    </div>
+                    {confirmDeleteId === a.uid ? (
+                      <button
+                        type="button"
+                        onClick={() => void handleRemoveAdmin(a.uid)}
+                        className="px-2.5 py-1.5 rounded bg-red-600 text-white font-bold"
+                      >
+                        Confirm Remove
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(a.uid)}
+                        className="px-2.5 py-1.5 rounded border border-red-200 text-red-700 hover:bg-red-50 font-semibold"
+                      >
+                        Revoke
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

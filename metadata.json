@@ -1,0 +1,6 @@
+{
+  "name": "Krishi Vigyan Kendra Pulwama",
+  "description": "Official portal of Krishi Vigyan Kendra (KVK) Pulwama, SKUAST-Kashmir & ICAR. Farm science center providing agro-advisories, soil testing, frontline demonstrations, training calendars, seed availability, and farmer support services.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
