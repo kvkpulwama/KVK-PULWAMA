@@ -30,6 +30,16 @@
           "minLength": 10,
           "maxLength": 2000
         },
+        "headImage": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 800000
+        },
+        "headVideoUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
         "aboutGenesis": {
           "type": "string",
           "minLength": 10,
@@ -406,6 +416,80 @@
         }
       },
       "required": ["email", "displayName", "role", "addedBy", "createdAt"]
+    },
+    "FrontCard": {
+      "title": "FrontCard",
+      "description": "Front page mandate card displaying KVK Pulwama services, photo, description, and action button.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "description": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 400
+        },
+        "image": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 800000
+        },
+        "alt": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200
+        },
+        "ctaLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "actionType": {
+          "type": "string",
+          "enum": ["tab", "ask-expert"]
+        },
+        "targetTab": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "isPhone": {
+          "type": "boolean"
+        },
+        "sortOrder": {
+          "type": "number"
+        },
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "title",
+        "description",
+        "image",
+        "alt",
+        "ctaLabel",
+        "actionType",
+        "targetTab",
+        "isPhone",
+        "sortOrder",
+        "authorId",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -416,6 +500,10 @@
     "/heroSlides/{slideId}": {
       "schema": { "$ref": "#/entities/HeroSlide" },
       "description": "Hero carousel slides for the KVK Pulwama homepage."
+    },
+    "/frontCards/{cardId}": {
+      "schema": { "$ref": "#/entities/FrontCard" },
+      "description": "Editable 4-column front page mandate cards."
     },
     "/events/{eventId}": {
       "schema": { "$ref": "#/entities/MajorEvent" },

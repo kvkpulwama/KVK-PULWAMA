@@ -51,6 +51,7 @@ service cloud.firestore {
       ]) &&
       data.keys().hasOnly([
         'shortName', 'narsStatement', 'headName', 'headRole', 'headMessage',
+        'headImage', 'headVideoUrl',
         'aboutGenesis', 'phone', 'mobile', 'email', 'address', 'hours',
         'farmersTrained', 'fldConducted', 'soilSamplesTested',
         'seedSuppliedQuintals', 'villagesAdopted', 'extensionActivities',
@@ -61,6 +62,8 @@ service cloud.firestore {
       data.headName is string && data.headName.size() >= 2 && data.headName.size() <= 120 &&
       data.headRole is string && data.headRole.size() >= 2 && data.headRole.size() <= 150 &&
       data.headMessage is string && data.headMessage.size() >= 10 && data.headMessage.size() <= 2000 &&
+      (!('headImage' in data) || (data.headImage is string && data.headImage.size() <= 800000)) &&
+      (!('headVideoUrl' in data) || (data.headVideoUrl is string && data.headVideoUrl.size() <= 500)) &&
       data.aboutGenesis is string && data.aboutGenesis.size() >= 10 && data.aboutGenesis.size() <= 2000 &&
       data.phone is string && data.phone.size() >= 5 && data.phone.size() <= 40 &&
       data.mobile is string && data.mobile.size() >= 5 && data.mobile.size() <= 40 &&
@@ -167,6 +170,31 @@ service cloud.firestore {
       data.createdAt is timestamp && data.createdAt == request.time;
     }
 
+    function isValidFrontCard(data) {
+      return data.keys().hasAll([
+        'title', 'description', 'image', 'alt', 'ctaLabel',
+        'actionType', 'targetTab', 'isPhone', 'sortOrder',
+        'authorId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'title', 'description', 'image', 'alt', 'ctaLabel',
+        'actionType', 'targetTab', 'isPhone', 'sortOrder',
+        'authorId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.title is string && data.title.size() >= 2 && data.title.size() <= 100 &&
+      data.description is string && data.description.size() >= 5 && data.description.size() <= 400 &&
+      data.image is string && data.image.size() <= 800000 &&
+      data.alt is string && data.alt.size() <= 200 &&
+      data.ctaLabel is string && data.ctaLabel.size() >= 1 && data.ctaLabel.size() <= 50 &&
+      data.actionType in ['tab', 'ask-expert'] &&
+      data.targetTab is string && data.targetTab.size() <= 40 &&
+      data.isPhone is bool &&
+      data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 100 &&
+      data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
     // --- Collection Rules ---
 
     // 1. SiteConfig (Public read, Admin write)
@@ -177,6 +205,7 @@ service cloud.firestore {
       allow update: if isValidId(configId) && isAdmin() && isValidSiteConfig(incoming())
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'shortName', 'narsStatement', 'headName', 'headRole', 'headMessage',
+          'headImage', 'headVideoUrl',
           'aboutGenesis', 'phone', 'mobile', 'email', 'address', 'hours',
           'farmersTrained', 'fldConducted', 'soilSamplesTested',
           'seedSuppliedQuintals', 'villagesAdopted', 'extensionActivities',
@@ -200,6 +229,23 @@ service cloud.firestore {
           'image', 'alt', 'imageFit', 'sortOrder', 'updatedAt'
         ]);
       allow delete: if isValidId(slideId) && isAdmin();
+    }
+
+    // 2b. FrontCards (Public read, Admin write)
+    match /frontCards/{cardId} {
+      allow get: if isValidId(cardId);
+      allow list: if true;
+      allow create: if isValidId(cardId) && isAdmin() && isValidFrontCard(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(cardId) && isAdmin() && isValidFrontCard(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'description', 'image', 'alt', 'ctaLabel',
+          'actionType', 'targetTab', 'isPhone', 'sortOrder', 'updatedAt'
+        ]);
+      allow delete: if isValidId(cardId) && isAdmin();
     }
 
     // 3. MajorEvents (Public read, Admin write)

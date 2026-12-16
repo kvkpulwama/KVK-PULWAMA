@@ -20,12 +20,19 @@ import {
   X,
   Upload,
   Globe,
+  LayoutGrid,
+  Video,
 } from 'lucide-react';
-import { useKvkCms, SiteConfigData, HeroSlideItem } from '../context/KvkCmsContext';
+import {
+  useKvkCms,
+  SiteConfigData,
+  HeroSlideItem,
+  FrontCardItem,
+} from '../context/KvkCmsContext';
 import { MajorEventItem } from '../data/kvkData';
 import { NoticeItem, SeedStockItem } from '../types/kvk';
 
-type AdminTab = 'pages' | 'events' | 'slides' | 'notices' | 'seeds' | 'admins';
+type AdminTab = 'pages' | 'front-cards' | 'slides' | 'events' | 'notices' | 'seeds' | 'admins';
 
 export const AdminPanel: React.FC = () => {
   const {
@@ -36,6 +43,7 @@ export const AdminPanel: React.FC = () => {
     hasCustomFirestoreData,
     siteConfig,
     heroSlides,
+    frontCards,
     majorEvents,
     notices,
     seedStock,
@@ -48,6 +56,8 @@ export const AdminPanel: React.FC = () => {
     saveSiteConfig,
     saveHeroSlide,
     deleteHeroSlide,
+    saveFrontCard,
+    deleteFrontCard,
     saveMajorEvent,
     deleteMajorEvent,
     saveNotice,
@@ -65,6 +75,7 @@ export const AdminPanel: React.FC = () => {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const pagesFormRef = useRef<HTMLFormElement>(null);
+  const frontCardsFormRef = useRef<HTMLFormElement>(null);
   const eventsFormRef = useRef<HTMLFormElement>(null);
   const slidesFormRef = useRef<HTMLFormElement>(null);
   const noticesFormRef = useRef<HTMLFormElement>(null);
@@ -111,6 +122,20 @@ export const AdminPanel: React.FC = () => {
     sortOrder: heroSlides.length + 1,
   });
 
+  // Front Page Mandate Card form state
+  const [editingFrontCardId, setEditingFrontCardId] = useState<string | null>(null);
+  const [frontCardForm, setFrontCardForm] = useState<Omit<FrontCardItem, 'id'>>({
+    title: '',
+    description: '',
+    image: '',
+    alt: '',
+    ctaLabel: 'Know More',
+    actionType: 'tab',
+    targetTab: 'about',
+    isPhone: false,
+    sortOrder: frontCards.length + 1,
+  });
+
   // Dynamic photo presets built strictly from images uploaded/updated by the admin
   const dynamicPhotoPresets = useMemo(() => {
     const seen = new Set<string>();
@@ -127,6 +152,11 @@ export const AdminPanel: React.FC = () => {
       );
     };
 
+    if (isDynamicUpdatedPhoto(siteConfig.headImage) && !seen.has(siteConfig.headImage)) {
+      seen.add(siteConfig.headImage);
+      list.push({ label: 'HoD Photo · Head KVK Pulwama', url: siteConfig.headImage });
+    }
+
     heroSlides.forEach((s) => {
       if (isDynamicUpdatedPhoto(s.image) && !seen.has(s.image)) {
         seen.add(s.image);
@@ -139,6 +169,13 @@ export const AdminPanel: React.FC = () => {
       }
     });
 
+    frontCards.forEach((c) => {
+      if (isDynamicUpdatedPhoto(c.image) && !seen.has(c.image)) {
+        seen.add(c.image);
+        list.push({ label: `Front Card · ${c.title.slice(0, 48)}`, url: c.image });
+      }
+    });
+
     majorEvents.forEach((evt) => {
       if (isDynamicUpdatedPhoto(evt.image) && evt.image && !seen.has(evt.image)) {
         seen.add(evt.image);
@@ -147,7 +184,7 @@ export const AdminPanel: React.FC = () => {
     });
 
     return list;
-  }, [heroSlides, majorEvents]);
+  }, [siteConfig.headImage, heroSlides, frontCards, majorEvents]);
 
   // Notice form state
   const [editingNoticeId, setEditingNoticeId] = useState<string | null>(null);
@@ -221,6 +258,13 @@ export const AdminPanel: React.FC = () => {
 
   const hasUnsavedConfig = JSON.stringify(configForm) !== JSON.stringify(siteConfig);
   const hasUnsavedActiveItem =
+    (activeSubTab === 'front-cards' &&
+      Boolean(
+        editingFrontCardId ||
+          frontCardForm.title.trim() ||
+          frontCardForm.description.trim() ||
+          frontCardForm.image.trim()
+      )) ||
     (activeSubTab === 'events' &&
       Boolean(
         editingEventId ||
@@ -263,7 +307,9 @@ export const AdminPanel: React.FC = () => {
       if (!pagesFormRef.current.reportValidity()) return;
     }
 
-    if (activeSubTab === 'events' && hasUnsavedActiveItem && eventsFormRef.current) {
+    if (activeSubTab === 'front-cards' && hasUnsavedActiveItem && frontCardsFormRef.current) {
+      if (!frontCardsFormRef.current.reportValidity()) return;
+    } else if (activeSubTab === 'events' && hasUnsavedActiveItem && eventsFormRef.current) {
       if (!eventsFormRef.current.reportValidity()) return;
     } else if (activeSubTab === 'slides' && hasUnsavedActiveItem && slidesFormRef.current) {
       if (!slidesFormRef.current.reportValidity()) return;
@@ -275,7 +321,13 @@ export const AdminPanel: React.FC = () => {
 
     setBusyAction('publish-website');
     try {
-      if (activeSubTab === 'events' && hasUnsavedActiveItem) {
+      if (activeSubTab === 'front-cards' && hasUnsavedActiveItem) {
+        await saveFrontCard({
+          id: editingFrontCardId ?? undefined,
+          ...frontCardForm,
+        });
+        resetFrontCardForm();
+      } else if (activeSubTab === 'events' && hasUnsavedActiveItem) {
         await saveMajorEvent({
           id: editingEventId ?? undefined,
           title: eventForm.title,
@@ -374,7 +426,7 @@ export const AdminPanel: React.FC = () => {
 
   const optimizeAndUploadPhoto = async (
     file: File,
-    kind: 'hero' | 'event'
+    kind: 'hero' | 'event' | 'head' | 'front-card'
   ): Promise<string> => {
     if (!user) throw new Error('Sign in required before uploading photos.');
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
@@ -439,7 +491,7 @@ export const AdminPanel: React.FC = () => {
 
   const handlePhotoFileChange = async (
     e: React.ChangeEvent<HTMLInputElement>,
-    kind: 'hero' | 'event'
+    kind: 'hero' | 'event' | 'head' | 'front-card'
   ) => {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -449,23 +501,100 @@ export const AdminPanel: React.FC = () => {
     setBusyAction(`upload-${kind}`);
     try {
       const uploadedUrl = await optimizeAndUploadPhoto(file, kind);
+      const cleanTitle = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
       if (kind === 'hero') {
-        const cleanTitle = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
         setSlideForm((prev) => ({
           ...prev,
           image: uploadedUrl,
           alt: !prev.alt.trim() && cleanTitle ? cleanTitle : prev.alt,
         }));
+      } else if (kind === 'front-card') {
+        setFrontCardForm((prev) => ({
+          ...prev,
+          image: uploadedUrl,
+          alt: !prev.alt.trim() && cleanTitle ? cleanTitle : prev.alt,
+        }));
+      } else if (kind === 'head') {
+        setConfigForm((prev) => ({ ...prev, headImage: uploadedUrl }));
       } else {
         setEventForm((prev) => ({ ...prev, image: uploadedUrl }));
       }
       showSuccess(
         `Photo "${file.name}" attached and ready for cloud sync. Click ${
-          kind === 'hero' ? 'Update Hero Slide / Add Hero Slide' : 'Publish / Save Event'
+          kind === 'hero'
+            ? 'Update Hero Slide / Add Hero Slide'
+            : kind === 'front-card'
+            ? 'Save Front Card / Add Front Card'
+            : kind === 'head'
+            ? 'Save Page Changes'
+            : 'Publish / Save Event'
         } (or Update Changes on Website) to make it live.`
       );
     } catch (err) {
       showError(err, 'Failed to process photo.');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const resetFrontCardForm = () => {
+    setEditingFrontCardId(null);
+    setFrontCardForm({
+      title: '',
+      description: '',
+      image: '',
+      alt: '',
+      ctaLabel: 'Know More',
+      actionType: 'tab',
+      targetTab: 'about',
+      isPhone: false,
+      sortOrder: frontCards.length + 1,
+    });
+  };
+
+  const startEditFrontCard = (card: FrontCardItem) => {
+    setEditingFrontCardId(card.id);
+    setFrontCardForm({
+      title: card.title,
+      description: card.description,
+      image: card.image,
+      alt: card.alt,
+      ctaLabel: card.ctaLabel,
+      actionType: card.actionType,
+      targetTab: card.targetTab,
+      isPhone: card.isPhone,
+      sortOrder: card.sortOrder,
+    });
+  };
+
+  const handleSaveFrontCard = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setStatusMsg(null);
+    setBusyAction('save-front-card');
+    try {
+      await saveFrontCard({
+        id: editingFrontCardId ?? undefined,
+        ...frontCardForm,
+      });
+      showSuccess(editingFrontCardId ? 'Front page card updated live.' : 'Front page card added.');
+      resetFrontCardForm();
+    } catch (err) {
+      showError(err, 'Failed to save front page card.');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleDeleteFrontCard = async (id: string) => {
+    setStatusMsg(null);
+    setBusyAction(`del-${id}`);
+    try {
+      await deleteFrontCard(id);
+      if (editingFrontCardId === id) resetFrontCardForm();
+      setConfirmDeleteId(null);
+      showSuccess('Front page card removed.');
+    } catch (err) {
+      showError(err, 'Failed to delete front page card.');
     } finally {
       setBusyAction(null);
     }
@@ -781,9 +910,10 @@ export const AdminPanel: React.FC = () => {
   }
 
   const subTabs: { id: AdminTab; label: string; icon: React.ReactNode }[] = [
-    { id: 'pages', label: 'Page Text & Stats', icon: <FileText className="w-4 h-4" /> },
-    { id: 'events', label: `Major Events (${majorEvents.length})`, icon: <Calendar className="w-4 h-4" /> },
+    { id: 'pages', label: 'Page Text, HoD Video & Stats', icon: <FileText className="w-4 h-4" /> },
+    { id: 'front-cards', label: `Front Page Cards (${frontCards.length})`, icon: <LayoutGrid className="w-4 h-4" /> },
     { id: 'slides', label: `Hero Slides (${heroSlides.length})`, icon: <ImageIcon className="w-4 h-4" /> },
+    { id: 'events', label: `Major Events (${majorEvents.length})`, icon: <Calendar className="w-4 h-4" /> },
     { id: 'notices', label: `Notices (${notices.length})`, icon: <Megaphone className="w-4 h-4" /> },
     { id: 'seeds', label: `Seed Stock (${seedStock.length})`, icon: <Sprout className="w-4 h-4" /> },
     { id: 'admins', label: 'Admin Access', icon: <Users className="w-4 h-4" /> },
@@ -1045,6 +1175,107 @@ export const AdminPanel: React.FC = () => {
                 onChange={(e) => setConfigForm({ ...configForm, headMessage: e.target.value })}
                 className="w-full px-3 py-2 border border-stone-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-[#255234]"
               />
+            </div>
+
+            <div className="md:col-span-2 bg-[#f8f4eb] border border-[#e5decb] rounded-xl p-4 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Video className="w-4 h-4 text-[#255234]" />
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-[#255234]">
+                    Front Page HoD Video &amp; Thumbnail Photo
+                  </h4>
+                </div>
+                <span className="text-[11px] text-stone-600">
+                  Plays inside the &ldquo;Message From Head KVK Pulwama&rdquo; section
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+                <div className="space-y-2.5">
+                  <label className="block font-bold text-stone-700">
+                    HoD Thumbnail / Poster Photo (Optional)
+                  </label>
+                  <label className="flex items-center justify-center gap-2 w-full px-3 py-2 rounded-lg border border-dashed border-[#255234]/50 bg-white hover:bg-emerald-50 text-[#255234] font-bold cursor-pointer transition-colors">
+                    <Upload className="w-4 h-4 shrink-0" />
+                    <span>
+                      {busyAction === 'upload-head'
+                        ? 'Processing HoD photo...'
+                        : 'Upload HoD Photo from Device (JPG, PNG, WebP)'}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      disabled={busyAction === 'upload-head'}
+                      onChange={(e) => void handlePhotoFileChange(e, 'head')}
+                      className="sr-only"
+                    />
+                  </label>
+
+                  {configForm.headImage?.startsWith('data:image/') ? (
+                    <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900">
+                      <span className="font-semibold">Custom HoD photo attached</span>
+                      <button
+                        type="button"
+                        onClick={() => setConfigForm({ ...configForm, headImage: '' })}
+                        className="text-[11px] font-bold text-red-700 hover:underline"
+                      >
+                        Clear Photo
+                      </button>
+                    </div>
+                  ) : (
+                    <input
+                      type="text"
+                      maxLength={500}
+                      placeholder="Or paste HoD photo URL (leave blank for default)"
+                      value={configForm.headImage || ''}
+                      onChange={(e) => setConfigForm({ ...configForm, headImage: e.target.value })}
+                      className="w-full px-3 py-2 border border-stone-300 rounded-lg bg-white"
+                    />
+                  )}
+
+                  {configForm.headImage && (
+                    <div className="aspect-video rounded-lg overflow-hidden border border-stone-200 bg-stone-900">
+                      <img
+                        src={configForm.headImage}
+                        alt="HoD thumbnail preview"
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-2.5">
+                  <label className="block font-bold text-stone-700">
+                    HoD Video Link — YouTube, Google Drive, or Direct MP4 (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={500}
+                    placeholder="e.g. https://www.youtube.com/watch?v=... or https://drive.google.com/file/d/.../view"
+                    value={configForm.headVideoUrl || ''}
+                    onChange={(e) => setConfigForm({ ...configForm, headVideoUrl: e.target.value })}
+                    className="w-full px-3 py-2 border border-stone-300 rounded-lg bg-white"
+                  />
+                  <p className="text-[11px] text-stone-600 leading-relaxed">
+                    Paste a YouTube video URL, a public Google Drive video share link (&ldquo;Anyone with the link&rdquo;), or a direct <code>.mp4</code> URL. Leave blank to display the HoD photo with interactive speech caption and transcript modal.
+                  </p>
+                  {configForm.headVideoUrl?.trim() && (
+                    <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900">
+                      <span className="font-semibold">
+                        Real HoD Video configured — visitors can play it directly on the front page
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setConfigForm({ ...configForm, headVideoUrl: '' })}
+                        className="text-[11px] font-bold text-red-700 hover:underline shrink-0 ml-2"
+                      >
+                        Clear
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
 
             <div className="md:col-span-2">
@@ -1783,6 +2014,316 @@ export const AdminPanel: React.FC = () => {
                 </div>
                 ))
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB: FRONT PAGE MANDATE CARDS */}
+      {activeSubTab === 'front-cards' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <form
+            ref={frontCardsFormRef}
+            onSubmit={handleSaveFrontCard}
+            className="lg:col-span-5 bg-white border border-stone-200 rounded-xl p-5 space-y-4 shadow-xs text-xs"
+          >
+            <div className="flex items-center justify-between border-b border-stone-200 pb-3">
+              <h3 className="text-sm font-bold text-stone-900">
+                {editingFrontCardId ? 'Edit Front Page Card' : 'Add Front Page Card'}
+              </h3>
+              {editingFrontCardId && (
+                <button
+                  type="button"
+                  onClick={resetFrontCardForm}
+                  className="text-xs font-semibold text-stone-600 hover:text-stone-900"
+                >
+                  Cancel Edit
+                </button>
+              )}
+            </div>
+
+            <div>
+              <label className="block font-bold text-stone-700 mb-1">Card Heading *</label>
+              <input
+                type="text"
+                required
+                minLength={2}
+                maxLength={100}
+                placeholder="e.g. Field Days"
+                value={frontCardForm.title}
+                onChange={(e) => setFrontCardForm({ ...frontCardForm, title: e.target.value })}
+                className="w-full px-3 py-2 border border-stone-300 rounded-lg"
+              />
+            </div>
+
+            <div>
+              <label className="block font-bold text-stone-700 mb-1">Card Description *</label>
+              <textarea
+                rows={3}
+                required
+                minLength={5}
+                maxLength={400}
+                placeholder="Short summary displayed under the card photo..."
+                value={frontCardForm.description}
+                onChange={(e) =>
+                  setFrontCardForm({ ...frontCardForm, description: e.target.value })
+                }
+                className="w-full px-3 py-2 border border-stone-300 rounded-lg"
+              />
+            </div>
+
+            <div className="space-y-2.5">
+              <label className="block font-bold text-stone-700">
+                Upload Card Photo, Choose Preset, or Paste URL
+              </label>
+
+              <label className="flex items-center justify-center gap-2 w-full px-3 py-2.5 rounded-lg border border-dashed border-[#255234]/50 bg-[#f8f4eb] hover:bg-emerald-50 text-[#255234] font-bold cursor-pointer transition-colors">
+                <Upload className="w-4 h-4 shrink-0" />
+                <span>
+                  {busyAction === 'upload-front-card'
+                    ? 'Processing photo...'
+                    : 'Upload Card Photo from Device (JPG, PNG, WebP)'}
+                </span>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  disabled={busyAction === 'upload-front-card'}
+                  onChange={(e) => void handlePhotoFileChange(e, 'front-card')}
+                  className="sr-only"
+                />
+              </label>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-2">
+                  <label className="block font-semibold text-stone-600 mb-1">Or Uploaded Photo</label>
+                  <select
+                    value={
+                      dynamicPhotoPresets.some((p) => p.url === frontCardForm.image)
+                        ? frontCardForm.image
+                        : ''
+                    }
+                    onChange={(e) => {
+                      if (e.target.value) setFrontCardForm({ ...frontCardForm, image: e.target.value });
+                    }}
+                    className="w-full px-3 py-2 border border-stone-300 rounded-lg bg-white"
+                  >
+                    <option value="">
+                      {dynamicPhotoPresets.length > 0
+                        ? '-- Reuse Uploaded Photo --'
+                        : '-- No Uploaded Photos Yet --'}
+                    </option>
+                    {dynamicPhotoPresets.map((p) => (
+                      <option key={p.url} value={p.url}>
+                        {p.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-stone-600 mb-1">Order *</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    required
+                    value={frontCardForm.sortOrder}
+                    onChange={(e) =>
+                      setFrontCardForm({ ...frontCardForm, sortOrder: Number(e.target.value) })
+                    }
+                    className="w-full px-3 py-2 border border-stone-300 rounded-lg tabular-nums"
+                  />
+                </div>
+              </div>
+
+              {frontCardForm.image.startsWith('data:image/') ? (
+                <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900">
+                  <span className="font-semibold">Uploaded card photo attached (cloud-synced)</span>
+                  <button
+                    type="button"
+                    onClick={() => setFrontCardForm({ ...frontCardForm, image: '' })}
+                    className="text-[11px] font-bold text-red-700 hover:underline shrink-0"
+                  >
+                    Clear Photo
+                  </button>
+                </div>
+              ) : (
+                <input
+                  type="text"
+                  maxLength={800000}
+                  placeholder="Or paste photo URL (https://...)"
+                  value={frontCardForm.image}
+                  onChange={(e) => setFrontCardForm({ ...frontCardForm, image: e.target.value })}
+                  className="w-full px-3 py-2 border border-stone-300 rounded-lg"
+                />
+              )}
+
+              {frontCardForm.image && (
+                <div className="aspect-4/3 rounded-lg overflow-hidden border border-stone-200 bg-stone-100">
+                  <img
+                    src={frontCardForm.image}
+                    alt={frontCardForm.alt || frontCardForm.title || 'Card preview'}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block font-bold text-stone-700 mb-1">Button Text *</label>
+                <input
+                  type="text"
+                  required
+                  minLength={1}
+                  maxLength={50}
+                  placeholder="Know More"
+                  value={frontCardForm.ctaLabel}
+                  onChange={(e) =>
+                    setFrontCardForm({ ...frontCardForm, ctaLabel: e.target.value })
+                  }
+                  className="w-full px-3 py-2 border border-stone-300 rounded-lg"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-stone-700 mb-1">Button Action</label>
+                <select
+                  value={frontCardForm.actionType}
+                  onChange={(e) =>
+                    setFrontCardForm({
+                      ...frontCardForm,
+                      actionType: e.target.value === 'ask-expert' ? 'ask-expert' : 'tab',
+                    })
+                  }
+                  className="w-full px-3 py-2 border border-stone-300 rounded-lg bg-white"
+                >
+                  <option value="tab">Open Portal Section</option>
+                  <option value="ask-expert">Open Ask Expert Consultation Popup</option>
+                </select>
+              </div>
+            </div>
+
+            {frontCardForm.actionType === 'tab' && (
+              <div>
+                <label className="block font-bold text-stone-700 mb-1">Target Page Section</label>
+                <select
+                  value={frontCardForm.targetTab}
+                  onChange={(e) =>
+                    setFrontCardForm({ ...frontCardForm, targetTab: e.target.value })
+                  }
+                  className="w-full px-3 py-2 border border-stone-300 rounded-lg bg-white"
+                >
+                  <option value="about">About KVK Pulwama</option>
+                  <option value="leadership">Leadership &amp; Head Message</option>
+                  <option value="activities">Activities &amp; Trainings</option>
+                  <option value="oft">On-Farm Testing (OFT)</option>
+                  <option value="fld">Frontline Demonstrations (FLD)</option>
+                  <option value="events">Major Events</option>
+                  <option value="custom-hiring">Custom Hiring &amp; Seed Stock</option>
+                  <option value="soil-lab">Soil Lab &amp; NPK Calculator</option>
+                  <option value="weather">Weather &amp; Agromet Advisory</option>
+                  <option value="team">Scientific Team</option>
+                  <option value="publications">Publications</option>
+                  <option value="gallery">Photo Gallery</option>
+                  <option value="contact">Contact Us</option>
+                </select>
+              </div>
+            )}
+
+            <label className="flex items-center gap-2 font-semibold text-stone-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={frontCardForm.isPhone}
+                onChange={(e) =>
+                  setFrontCardForm({ ...frontCardForm, isPhone: e.target.checked })
+                }
+                className="rounded border-stone-300 text-[#255234]"
+              />
+              <span>Show phone icon inside button (for helpline numbers)</span>
+            </label>
+
+            <button
+              type="submit"
+              disabled={busyAction === 'save-front-card' || busyAction === 'upload-front-card'}
+              className="w-full py-2.5 rounded-lg bg-[#255234] hover:bg-[#1b3c25] disabled:opacity-60 text-white font-bold flex items-center justify-center gap-2"
+            >
+              {editingFrontCardId ? (
+                <Save className="w-4 h-4 text-[#e6b355]" />
+              ) : (
+                <Plus className="w-4 h-4 text-[#e6b355]" />
+              )}
+              <span>{editingFrontCardId ? 'Save Front Card' : 'Add Front Card'}</span>
+            </button>
+          </form>
+
+          <div className="lg:col-span-7 bg-white border border-stone-200 rounded-xl p-5 space-y-4 shadow-xs">
+            <h3 className="text-sm font-bold text-stone-900 border-b border-stone-200 pb-3">
+              Active Front Page Cards ({frontCards.length})
+            </h3>
+            <div className="space-y-3">
+              {frontCards.map((card) => (
+                <div
+                  key={card.id}
+                  className="border border-stone-200 rounded-lg p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    {card.image ? (
+                      <img
+                        src={card.image}
+                        alt={card.alt || card.title}
+                        referrerPolicy="no-referrer"
+                        className="w-20 h-14 object-cover rounded border border-stone-200 shrink-0 bg-stone-100"
+                      />
+                    ) : (
+                      <div className="w-20 h-14 rounded bg-[#1b3c25] text-[#e6b355] flex items-center justify-center shrink-0">
+                        <Sprout className="w-5 h-5" />
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <div className="text-[11px] font-bold text-[#8c5d22] uppercase">
+                        Order #{card.sortOrder} · Button: {card.ctaLabel}
+                      </div>
+                      <h4 className="text-sm font-bold text-stone-900 truncate">{card.title}</h4>
+                      <p className="text-xs text-stone-600 line-clamp-1">{card.description}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => startEditFrontCard(card)}
+                      className="px-2.5 py-1.5 rounded border border-stone-300 hover:bg-stone-100 text-xs font-semibold"
+                    >
+                      Edit
+                    </button>
+                    {confirmDeleteId === card.id ? (
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteFrontCard(card.id)}
+                          className="px-2.5 py-1.5 rounded bg-red-600 text-white text-xs font-bold"
+                        >
+                          Confirm
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="px-2 py-1.5 rounded text-xs text-stone-600"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(card.id)}
+                        className="px-2.5 py-1.5 rounded border border-red-200 hover:bg-red-50 text-xs font-semibold text-red-700"
+                      >
+                        Delete
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         </div>

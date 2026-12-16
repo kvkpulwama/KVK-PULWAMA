@@ -1,7 +1,7 @@
 # KVK Pulwama CMS — Payload-First Security Specification
 
 ## 1. Data Invariants
-- Public visitors can read (`get`, `list`) non-PII institutional content (`/siteConfig`, `/heroSlides`, `/events`, `/notices`, `/seedStock`).
+- Public visitors can read (`get`, `list`) non-PII institutional content (`/siteConfig`, `/heroSlides`, `/frontCards`, `/events`, `/notices`, `/seedStock`).
 - Only verified Admins (`isAdmin()`, defined as `request.auth.token.email_verified == true` and either the bootstrapped institutional email `pcpulwama@gmail.com` or an existing UID record in `/admins/{uid}`) may `create`, `update`, or `delete` CMS content.
 - `/admins/{uid}` contains staff email addresses (PII) and is strictly restricted to `isOwner(uid)` or `isAdmin()` for `get`, and `isAdmin()` for `list`/`create`/`delete`. No unauthenticated or non-admin user can read `/admins`.
 - Every document write validates strict key sets (`hasAll` + `hasOnly`), string `.size()` bounds, regex-validated document IDs (`^[a-zA-Z0-9_\-]+$`), immutable `createdAt`/`authorId` fields on update, and server-side timestamps (`request.time`).

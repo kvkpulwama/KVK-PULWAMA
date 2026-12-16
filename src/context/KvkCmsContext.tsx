@@ -38,6 +38,8 @@ export interface SiteConfigData {
   headName: string;
   headRole: string;
   headMessage: string;
+  headImage: string;
+  headVideoUrl: string;
   aboutGenesis: string;
   phone: string;
   mobile: string;
@@ -64,6 +66,19 @@ export interface HeroSlideItem {
   sortOrder: number;
 }
 
+export interface FrontCardItem {
+  id: string;
+  title: string;
+  description: string;
+  image: string;
+  alt: string;
+  ctaLabel: string;
+  actionType: 'tab' | 'ask-expert';
+  targetTab: string;
+  isPhone: boolean;
+  sortOrder: number;
+}
+
 export interface AdminRecord {
   uid: string;
   email: string;
@@ -78,6 +93,8 @@ const DEFAULT_SITE_CONFIG: SiteConfigData = {
   headRole: 'Professor & Head / Programme Coordinator, KVK Pulwama',
   headMessage:
     'Welcome to Krishi Vigyan Kendra Malangpora. Our scientists work directly in saffron Karewas and apple orchards to transform farmer income across District Pulwama through On-Farm Testing, Frontline Demonstrations, and Soil Health Diagnostics.',
+  headImage: '',
+  headVideoUrl: '',
   aboutGenesis:
     'Established in 1983 at Malangpora, Pulwama, the Kendra serves the farming population across 94 revenue villages and 8 tehsils under SKUAST-Kashmir and ICAR-ATARI Zone-I, Ludhiana.',
   phone: KVK_INFO.phone,
@@ -92,6 +109,61 @@ const DEFAULT_SITE_CONFIG: SiteConfigData = {
   villagesAdopted: KVK_INFO.stats.villagesAdopted,
   extensionActivities: KVK_INFO.stats.extensionActivities,
 };
+
+const DEFAULT_FRONT_CARDS: FrontCardItem[] = [
+  {
+    id: 'card-cfld',
+    title: "CFLD's On Oilseed & Pulses",
+    description:
+      'Quality seed of improved varieties being provided to farmers during mega seed distribution cum awareness program under Cluster Front-line Demonstrations.',
+    image: KVK_ASSETS.fieldDayFarmers,
+    alt: 'Mega seed distribution cum awareness program under Cluster Front-Line Demonstrations',
+    ctaLabel: 'Know More',
+    actionType: 'tab',
+    targetTab: 'custom-hiring',
+    isPhone: false,
+    sortOrder: 1,
+  },
+  {
+    id: 'card-field-days',
+    title: 'Field Days',
+    description:
+      'Field days are organised at demonstration sites to provide the opportunities for other farmers to witness the benefits of demonstrated crop.',
+    image: KVK_ASSETS.eventsSeminar,
+    alt: 'Field day organized at KVK Pulwama demonstration site',
+    ctaLabel: 'Know More',
+    actionType: 'tab',
+    targetTab: 'fld',
+    isPhone: false,
+    sortOrder: 2,
+  },
+  {
+    id: 'card-diagnostic',
+    title: 'Diagnostic Visit',
+    description:
+      'Diagnostic visits to orchards and livestock units for redressal of different problems encountered by farming community.',
+    image: KVK_ASSETS.orchardDiagnostic,
+    alt: 'Orchard diagnostic visit by KVK Pulwama scientists',
+    ctaLabel: 'Know More',
+    actionType: 'ask-expert',
+    targetTab: '',
+    isPhone: false,
+    sortOrder: 3,
+  },
+  {
+    id: 'card-agro-advisory',
+    title: 'Agro Advisory Services',
+    description:
+      'Kissan Sarthi and Umang and informative and communication tech (ICT) based platform to support agriculture at local level with a national perspective.',
+    image: KVK_ASSETS.appleMotherBlock,
+    alt: 'Agro Advisory Services at KVK Pulwama orchard unit',
+    ctaLabel: '1800-123-2175',
+    actionType: 'tab',
+    targetTab: 'weather',
+    isPhone: true,
+    sortOrder: 4,
+  },
+];
 
 const BOOTSTRAPPED_ADMIN_EMAIL = 'pcpulwama@gmail.com';
 const CMS_SYNC_CHANNEL = 'kvk-pulwama-cms-sync';
@@ -128,6 +200,8 @@ function mapSiteConfigDoc(d: Record<string, unknown>): SiteConfigData {
     headName: typeof d.headName === 'string' ? d.headName : DEFAULT_SITE_CONFIG.headName,
     headRole: typeof d.headRole === 'string' ? d.headRole : DEFAULT_SITE_CONFIG.headRole,
     headMessage: typeof d.headMessage === 'string' ? d.headMessage : DEFAULT_SITE_CONFIG.headMessage,
+    headImage: typeof d.headImage === 'string' ? resolveKvkAssetUrl(d.headImage) : '',
+    headVideoUrl: typeof d.headVideoUrl === 'string' ? d.headVideoUrl : '',
     aboutGenesis: typeof d.aboutGenesis === 'string' ? d.aboutGenesis : DEFAULT_SITE_CONFIG.aboutGenesis,
     phone: typeof d.phone === 'string' ? d.phone : DEFAULT_SITE_CONFIG.phone,
     mobile: typeof d.mobile === 'string' ? d.mobile : DEFAULT_SITE_CONFIG.mobile,
@@ -152,6 +226,8 @@ function buildConfigPayload(next: SiteConfigData, uid: string) {
     headName: next.headName.trim().slice(0, 120),
     headRole: next.headRole.trim().slice(0, 150),
     headMessage: next.headMessage.trim().slice(0, 2000),
+    headImage: (next.headImage || '').trim().slice(0, 800000),
+    headVideoUrl: (next.headVideoUrl || '').trim().slice(0, 500),
     aboutGenesis: next.aboutGenesis.trim().slice(0, 2000),
     phone: next.phone.trim().slice(0, 40),
     mobile: next.mobile.trim().slice(0, 40),
@@ -196,6 +272,7 @@ interface KvkCmsContextValue {
   lastUpdatedLabel: string;
   siteConfig: SiteConfigData;
   heroSlides: HeroSlideItem[];
+  frontCards: FrontCardItem[];
   majorEvents: MajorEventItem[];
   notices: NoticeItem[];
   seedStock: SeedStockItem[];
@@ -208,6 +285,8 @@ interface KvkCmsContextValue {
   saveSiteConfig: (next: SiteConfigData) => Promise<void>;
   saveHeroSlide: (slide: Omit<HeroSlideItem, 'id'> & { id?: string }) => Promise<void>;
   deleteHeroSlide: (id: string) => Promise<void>;
+  saveFrontCard: (card: Omit<FrontCardItem, 'id'> & { id?: string }) => Promise<void>;
+  deleteFrontCard: (id: string) => Promise<void>;
   saveMajorEvent: (evt: Omit<MajorEventItem, 'id'> & { id?: string }) => Promise<void>;
   deleteMajorEvent: (id: string) => Promise<void>;
   saveNotice: (notice: Omit<NoticeItem, 'id'> & { id?: string }) => Promise<void>;
@@ -231,6 +310,7 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const [siteConfig, setSiteConfig] = useState<SiteConfigData>(DEFAULT_SITE_CONFIG);
   const [heroSlides, setHeroSlides] = useState<HeroSlideItem[]>([]);
+  const [frontCards, setFrontCards] = useState<FrontCardItem[]>(DEFAULT_FRONT_CARDS);
   const [majorEvents, setMajorEvents] = useState<MajorEventItem[]>(MAJOR_EVENTS);
   const [notices, setNotices] = useState<NoticeItem[]>(LATEST_NOTICES);
   const [seedStock, setSeedStock] = useState<SeedStockItem[]>(SEED_STOCK_INVENTORY);
@@ -265,9 +345,10 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const refreshCmsData = useCallback(async () => {
     setLoadingCms(true);
     try {
-      const [configSnap, slidesSnap, eventsSnap, noticesSnap, seedsSnap] = await Promise.all([
+      const [configSnap, slidesSnap, cardsSnap, eventsSnap, noticesSnap, seedsSnap] = await Promise.all([
         getDoc(doc(db, 'siteConfig', 'main')),
         getDocs(query(collection(db, 'heroSlides'), orderBy('sortOrder', 'asc'), limit(20))),
+        getDocs(query(collection(db, 'frontCards'), orderBy('sortOrder', 'asc'), limit(12))),
         getDocs(query(collection(db, 'events'), orderBy('createdAt', 'desc'), limit(30))),
         getDocs(query(collection(db, 'notices'), orderBy('createdAt', 'desc'), limit(30))),
         getDocs(query(collection(db, 'seedStock'), orderBy('createdAt', 'desc'), limit(50))),
@@ -302,6 +383,24 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         );
       } else {
         setHeroSlides([]);
+      }
+
+      if (!cardsSnap.empty) {
+        anyCustom = true;
+        setFrontCards(
+          cardsSnap.docs.map((docSnap) => ({
+            id: docSnap.id,
+            title: docSnap.data().title ?? '',
+            description: docSnap.data().description ?? '',
+            image: resolveKvkAssetUrl(docSnap.data().image),
+            alt: docSnap.data().alt ?? '',
+            ctaLabel: docSnap.data().ctaLabel ?? 'Know More',
+            actionType: docSnap.data().actionType === 'ask-expert' ? 'ask-expert' : 'tab',
+            targetTab: docSnap.data().targetTab ?? 'about',
+            isPhone: Boolean(docSnap.data().isPhone),
+            sortOrder: docSnap.data().sortOrder ?? 1,
+          }))
+        );
       }
 
       if (!eventsSnap.empty) {
@@ -364,7 +463,7 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   // Real-time Firestore listeners + cross-tab instant sync so Admin edits reflect automatically on the public website
   useEffect(() => {
     setLoadingCms(true);
-    let pendingInitial = 5;
+    let pendingInitial = 6;
     const markSettled = () => {
       pendingInitial -= 1;
       if (pendingInitial <= 0) {
@@ -422,6 +521,31 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         markSettled();
       },
       handleSnapErr('heroSlides')
+    );
+
+    const unsubFrontCards = onSnapshot(
+      query(collection(db, 'frontCards'), orderBy('sortOrder', 'asc'), limit(12)),
+      (snap) => {
+        if (!snap.empty) {
+          setHasCustomFirestoreData(true);
+          setFrontCards(
+            snap.docs.map((docSnap) => ({
+              id: docSnap.id,
+              title: docSnap.data().title ?? '',
+              description: docSnap.data().description ?? '',
+              image: resolveKvkAssetUrl(docSnap.data().image),
+              alt: docSnap.data().alt ?? '',
+              ctaLabel: docSnap.data().ctaLabel ?? 'Know More',
+              actionType: docSnap.data().actionType === 'ask-expert' ? 'ask-expert' : 'tab',
+              targetTab: docSnap.data().targetTab ?? 'about',
+              isPhone: Boolean(docSnap.data().isPhone),
+              sortOrder: docSnap.data().sortOrder ?? 1,
+            }))
+          );
+        }
+        markSettled();
+      },
+      handleSnapErr('frontCards')
     );
 
     const unsubEvents = onSnapshot(
@@ -523,6 +647,7 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return () => {
       unsubConfig();
       unsubSlides();
+      unsubFrontCards();
       unsubEvents();
       unsubNotices();
       unsubSeeds();
@@ -550,7 +675,8 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       return;
     }
 
-    const [eventsSnap, noticesSnap, seedsSnap] = await Promise.all([
+    const [cardsSnap, eventsSnap, noticesSnap, seedsSnap] = await Promise.all([
+      getDocs(query(collection(db, 'frontCards'), limit(1))),
       getDocs(query(collection(db, 'events'), limit(1))),
       getDocs(query(collection(db, 'notices'), limit(1))),
       getDocs(query(collection(db, 'seedStock'), limit(1))),
@@ -560,6 +686,25 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const now = serverTimestamp();
 
     batch.set(doc(db, 'siteConfig', 'main'), buildConfigPayload(customConfig ?? siteConfig, uid));
+
+    if (cardsSnap.empty) {
+      DEFAULT_FRONT_CARDS.forEach((c) => {
+        batch.set(doc(db, 'frontCards', c.id), {
+          title: c.title.slice(0, 100),
+          description: c.description.slice(0, 400),
+          image: c.image.slice(0, 500),
+          alt: c.alt.slice(0, 200),
+          ctaLabel: c.ctaLabel.slice(0, 50),
+          actionType: c.actionType,
+          targetTab: c.targetTab.slice(0, 40),
+          isPhone: c.isPhone,
+          sortOrder: c.sortOrder,
+          authorId: uid,
+          createdAt: now,
+          updatedAt: now,
+        });
+      });
+    }
 
     if (eventsSnap.empty) {
       MAJOR_EVENTS.forEach((evt) => {
@@ -624,6 +769,23 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const now = serverTimestamp();
 
       batch.set(doc(db, 'siteConfig', 'main'), buildConfigPayload(siteConfig, uid));
+
+      DEFAULT_FRONT_CARDS.forEach((c) => {
+        batch.set(doc(db, 'frontCards', c.id), {
+          title: c.title.slice(0, 100),
+          description: c.description.slice(0, 400),
+          image: c.image.slice(0, 500),
+          alt: c.alt.slice(0, 200),
+          ctaLabel: c.ctaLabel.slice(0, 50),
+          actionType: c.actionType,
+          targetTab: c.targetTab.slice(0, 40),
+          isPhone: c.isPhone,
+          sortOrder: c.sortOrder,
+          authorId: uid,
+          createdAt: now,
+          updatedAt: now,
+        });
+      });
 
       MAJOR_EVENTS.slice(0, 6).forEach((evt) => {
         batch.set(doc(db, 'events', evt.id), {
@@ -748,6 +910,77 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     try {
       await ensureCmsInitialized(uid);
       await deleteDoc(doc(db, 'heroSlides', docId));
+      broadcastCmsUpdate();
+      await refreshCmsData();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, path);
+    }
+  };
+
+  const ensureFrontCardsSeeded = async (uid: string) => {
+    const existingCards = await getDocs(query(collection(db, 'frontCards'), limit(1)));
+    if (!existingCards.empty) return;
+    const batch = writeBatch(db);
+    const now = serverTimestamp();
+    DEFAULT_FRONT_CARDS.forEach((c) => {
+      batch.set(doc(db, 'frontCards', c.id), {
+        title: c.title.slice(0, 100),
+        description: c.description.slice(0, 400),
+        image: c.image.slice(0, 800000),
+        alt: c.alt.slice(0, 200),
+        ctaLabel: c.ctaLabel.slice(0, 50),
+        actionType: c.actionType,
+        targetTab: c.targetTab.slice(0, 40),
+        isPhone: c.isPhone,
+        sortOrder: c.sortOrder,
+        authorId: uid,
+        createdAt: now,
+        updatedAt: now,
+      });
+    });
+    await batch.commit();
+  };
+
+  const saveFrontCard = async (card: Omit<FrontCardItem, 'id'> & { id?: string }) => {
+    const uid = auth.currentUser?.uid;
+    if (!uid) throw new Error('Admin authentication required.');
+    const docId = card.id ? sanitizeId(card.id) : sanitizeId(`card-${Date.now()}`);
+    const path = `frontCards/${docId}`;
+    try {
+      await ensureCmsInitialized(uid);
+      await ensureFrontCardsSeeded(uid);
+      const existingSnap = await getDoc(doc(db, 'frontCards', docId));
+      const payload = {
+        title: card.title.trim().slice(0, 100),
+        description: card.description.trim().slice(0, 400),
+        image: (card.image || '').trim().slice(0, 800000),
+        alt: (card.alt || '').trim().slice(0, 200),
+        ctaLabel: (card.ctaLabel || 'Know More').trim().slice(0, 50),
+        actionType: card.actionType === 'ask-expert' ? 'ask-expert' : 'tab',
+        targetTab: (card.targetTab || '').trim().slice(0, 40),
+        isPhone: Boolean(card.isPhone),
+        sortOrder: Number(card.sortOrder) || 1,
+        authorId: existingSnap.exists() ? existingSnap.data().authorId : uid,
+        createdAt: existingSnap.exists() ? existingSnap.data().createdAt : serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+      await setDoc(doc(db, 'frontCards', docId), payload);
+      broadcastCmsUpdate();
+      await refreshCmsData();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, path);
+    }
+  };
+
+  const deleteFrontCard = async (id: string) => {
+    const uid = auth.currentUser?.uid;
+    if (!uid) throw new Error('Admin authentication required.');
+    const docId = sanitizeId(id);
+    const path = `frontCards/${docId}`;
+    try {
+      await ensureCmsInitialized(uid);
+      await ensureFrontCardsSeeded(uid);
+      await deleteDoc(doc(db, 'frontCards', docId));
       broadcastCmsUpdate();
       await refreshCmsData();
     } catch (error) {
@@ -940,6 +1173,7 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         lastUpdatedLabel,
         siteConfig,
         heroSlides,
+        frontCards,
         majorEvents,
         notices,
         seedStock,
@@ -952,6 +1186,8 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         saveSiteConfig,
         saveHeroSlide,
         deleteHeroSlide,
+        saveFrontCard,
+        deleteFrontCard,
         saveMajorEvent,
         deleteMajorEvent,
         saveNotice,
