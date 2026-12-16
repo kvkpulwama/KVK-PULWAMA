@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import {
   User,
   GoogleAuthProvider,
@@ -16,8 +16,10 @@ import {
   query,
   orderBy,
   limit,
+  onSnapshot,
   serverTimestamp,
   writeBatch,
+  Timestamp,
 } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from '../firebase';
 import {
@@ -127,6 +129,8 @@ const DEFAULT_HERO_SLIDES: HeroSlideItem[] = [
 ];
 
 const BOOTSTRAPPED_ADMIN_EMAIL = 'pcpulwama@gmail.com';
+const CMS_SYNC_CHANNEL = 'kvk-pulwama-cms-sync';
+const CMS_SYNC_STORAGE_KEY = 'kvk_pulwama_cms_sync_ts';
 
 const LEGACY_ASSET_MAP: Record<string, string> = {
   '/src/assets/images/hero_apple_mother_block_1796966893975.jpg': KVK_ASSETS.appleMotherBlock,
@@ -152,12 +156,79 @@ function sanitizeId(raw: string): string {
   return cleaned || `item-${Date.now()}`;
 }
 
+function mapSiteConfigDoc(d: Record<string, unknown>): SiteConfigData {
+  return {
+    shortName: typeof d.shortName === 'string' ? d.shortName : DEFAULT_SITE_CONFIG.shortName,
+    narsStatement: typeof d.narsStatement === 'string' ? d.narsStatement : DEFAULT_SITE_CONFIG.narsStatement,
+    headName: typeof d.headName === 'string' ? d.headName : DEFAULT_SITE_CONFIG.headName,
+    headRole: typeof d.headRole === 'string' ? d.headRole : DEFAULT_SITE_CONFIG.headRole,
+    headMessage: typeof d.headMessage === 'string' ? d.headMessage : DEFAULT_SITE_CONFIG.headMessage,
+    aboutGenesis: typeof d.aboutGenesis === 'string' ? d.aboutGenesis : DEFAULT_SITE_CONFIG.aboutGenesis,
+    phone: typeof d.phone === 'string' ? d.phone : DEFAULT_SITE_CONFIG.phone,
+    mobile: typeof d.mobile === 'string' ? d.mobile : DEFAULT_SITE_CONFIG.mobile,
+    email: typeof d.email === 'string' ? d.email : DEFAULT_SITE_CONFIG.email,
+    address: typeof d.address === 'string' ? d.address : DEFAULT_SITE_CONFIG.address,
+    hours: typeof d.hours === 'string' ? d.hours : DEFAULT_SITE_CONFIG.hours,
+    farmersTrained: typeof d.farmersTrained === 'string' ? d.farmersTrained : DEFAULT_SITE_CONFIG.farmersTrained,
+    fldConducted: typeof d.fldConducted === 'string' ? d.fldConducted : DEFAULT_SITE_CONFIG.fldConducted,
+    soilSamplesTested: typeof d.soilSamplesTested === 'string' ? d.soilSamplesTested : DEFAULT_SITE_CONFIG.soilSamplesTested,
+    seedSuppliedQuintals:
+      typeof d.seedSuppliedQuintals === 'string' ? d.seedSuppliedQuintals : DEFAULT_SITE_CONFIG.seedSuppliedQuintals,
+    villagesAdopted: typeof d.villagesAdopted === 'string' ? d.villagesAdopted : DEFAULT_SITE_CONFIG.villagesAdopted,
+    extensionActivities:
+      typeof d.extensionActivities === 'string' ? d.extensionActivities : DEFAULT_SITE_CONFIG.extensionActivities,
+  };
+}
+
+function buildConfigPayload(next: SiteConfigData, uid: string) {
+  return {
+    shortName: next.shortName.trim().slice(0, 100),
+    narsStatement: next.narsStatement.trim().slice(0, 800),
+    headName: next.headName.trim().slice(0, 120),
+    headRole: next.headRole.trim().slice(0, 150),
+    headMessage: next.headMessage.trim().slice(0, 2000),
+    aboutGenesis: next.aboutGenesis.trim().slice(0, 2000),
+    phone: next.phone.trim().slice(0, 40),
+    mobile: next.mobile.trim().slice(0, 40),
+    email: next.email.trim().slice(0, 120),
+    address: next.address.trim().slice(0, 300),
+    hours: next.hours.trim().slice(0, 160),
+    farmersTrained: next.farmersTrained.trim().slice(0, 30),
+    fldConducted: next.fldConducted.trim().slice(0, 30),
+    soilSamplesTested: next.soilSamplesTested.trim().slice(0, 30),
+    seedSuppliedQuintals: next.seedSuppliedQuintals.trim().slice(0, 30),
+    villagesAdopted: next.villagesAdopted.trim().slice(0, 30),
+    extensionActivities: next.extensionActivities.trim().slice(0, 30),
+    updatedBy: uid,
+    updatedAt: serverTimestamp(),
+  };
+}
+
+function broadcastCmsUpdate() {
+  if (typeof window === 'undefined') return;
+  try {
+    if ('BroadcastChannel' in window) {
+      const ch = new BroadcastChannel(CMS_SYNC_CHANNEL);
+      ch.postMessage({ type: 'CMS_UPDATED', ts: Date.now() });
+      ch.close();
+    }
+  } catch {
+    // Ignore BroadcastChannel unavailability
+  }
+  try {
+    window.localStorage.setItem(CMS_SYNC_STORAGE_KEY, String(Date.now()));
+  } catch {
+    // Ignore storage restriction
+  }
+}
+
 interface KvkCmsContextValue {
   authReady: boolean;
   user: User | null;
   isAdmin: boolean;
   loadingCms: boolean;
   hasCustomFirestoreData: boolean;
+  lastUpdatedLabel: string;
   siteConfig: SiteConfigData;
   heroSlides: HeroSlideItem[];
   majorEvents: MajorEventItem[];
@@ -167,6 +238,7 @@ interface KvkCmsContextValue {
   signInAdminWithGoogle: () => Promise<void>;
   signOutAdmin: () => Promise<void>;
   refreshCmsData: () => Promise<void>;
+  publishWebsiteChanges: (configOverride?: SiteConfigData) => Promise<void>;
   seedDefaultContent: () => Promise<void>;
   saveSiteConfig: (next: SiteConfigData) => Promise<void>;
   saveHeroSlide: (slide: Omit<HeroSlideItem, 'id'> & { id?: string }) => Promise<void>;
@@ -190,6 +262,7 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [isAdmin, setIsAdmin] = useState(false);
   const [loadingCms, setLoadingCms] = useState(true);
   const [hasCustomFirestoreData, setHasCustomFirestoreData] = useState(false);
+  const [lastUpdatedLabel, setLastUpdatedLabel] = useState<string>('12/11/2026');
 
   const [siteConfig, setSiteConfig] = useState<SiteConfigData>(DEFAULT_SITE_CONFIG);
   const [heroSlides, setHeroSlides] = useState<HeroSlideItem[]>(DEFAULT_HERO_SLIDES);
@@ -197,6 +270,8 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [notices, setNotices] = useState<NoticeItem[]>(LATEST_NOTICES);
   const [seedStock, setSeedStock] = useState<SeedStockItem[]>(SEED_STOCK_INVENTORY);
   const [admins, setAdmins] = useState<AdminRecord[]>([]);
+
+  const hasConfigInDbRef = useRef(false);
 
   // Track Firebase Auth + verified Admin status
   useEffect(() => {
@@ -221,7 +296,7 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return unsubscribe;
   }, []);
 
-  // Load public CMS content cleanly with bounded one-time reads
+  // Manual / fallback one-time refresh
   const refreshCmsData = useCallback(async () => {
     setLoadingCms(true);
     try {
@@ -237,26 +312,12 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
       if (configSnap.exists()) {
         anyCustom = true;
+        hasConfigInDbRef.current = true;
         const d = configSnap.data();
-        setSiteConfig({
-          shortName: d.shortName ?? DEFAULT_SITE_CONFIG.shortName,
-          narsStatement: d.narsStatement ?? DEFAULT_SITE_CONFIG.narsStatement,
-          headName: d.headName ?? DEFAULT_SITE_CONFIG.headName,
-          headRole: d.headRole ?? DEFAULT_SITE_CONFIG.headRole,
-          headMessage: d.headMessage ?? DEFAULT_SITE_CONFIG.headMessage,
-          aboutGenesis: d.aboutGenesis ?? DEFAULT_SITE_CONFIG.aboutGenesis,
-          phone: d.phone ?? DEFAULT_SITE_CONFIG.phone,
-          mobile: d.mobile ?? DEFAULT_SITE_CONFIG.mobile,
-          email: d.email ?? DEFAULT_SITE_CONFIG.email,
-          address: d.address ?? DEFAULT_SITE_CONFIG.address,
-          hours: d.hours ?? DEFAULT_SITE_CONFIG.hours,
-          farmersTrained: d.farmersTrained ?? DEFAULT_SITE_CONFIG.farmersTrained,
-          fldConducted: d.fldConducted ?? DEFAULT_SITE_CONFIG.fldConducted,
-          soilSamplesTested: d.soilSamplesTested ?? DEFAULT_SITE_CONFIG.soilSamplesTested,
-          seedSuppliedQuintals: d.seedSuppliedQuintals ?? DEFAULT_SITE_CONFIG.seedSuppliedQuintals,
-          villagesAdopted: d.villagesAdopted ?? DEFAULT_SITE_CONFIG.villagesAdopted,
-          extensionActivities: d.extensionActivities ?? DEFAULT_SITE_CONFIG.extensionActivities,
-        });
+        setSiteConfig(mapSiteConfigDoc(d));
+        if (d.updatedAt instanceof Timestamp) {
+          setLastUpdatedLabel(d.updatedAt.toDate().toLocaleDateString('en-GB'));
+        }
       }
 
       if (!slidesSnap.empty) {
@@ -324,7 +385,6 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
       setHasCustomFirestoreData(anyCustom);
     } catch (error) {
-      // Keep local fallback content if offline or uninitialized, but log structured error if permission denied
       if (error instanceof Error && error.message.toLowerCase().includes('permission')) {
         handleFirestoreError(error, OperationType.LIST, 'siteConfig/events/notices');
       }
@@ -333,8 +393,173 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
   }, []);
 
+  // Real-time Firestore listeners + cross-tab instant sync so Admin edits reflect automatically on the public website
   useEffect(() => {
-    void refreshCmsData();
+    setLoadingCms(true);
+    let pendingInitial = 5;
+    const markSettled = () => {
+      pendingInitial -= 1;
+      if (pendingInitial <= 0) {
+        setLoadingCms(false);
+      }
+    };
+
+    const handleSnapErr = (path: string) => (error: Error) => {
+      markSettled();
+      if (error.message.toLowerCase().includes('permission')) {
+        handleFirestoreError(error, OperationType.LIST, path);
+      }
+    };
+
+    const unsubConfig = onSnapshot(
+      doc(db, 'siteConfig', 'main'),
+      (snap) => {
+        if (snap.exists()) {
+          hasConfigInDbRef.current = true;
+          setHasCustomFirestoreData(true);
+          const d = snap.data();
+          setSiteConfig(mapSiteConfigDoc(d));
+          if (d.updatedAt instanceof Timestamp) {
+            setLastUpdatedLabel(d.updatedAt.toDate().toLocaleDateString('en-GB'));
+          } else {
+            setLastUpdatedLabel(new Date().toLocaleDateString('en-GB'));
+          }
+        }
+        markSettled();
+      },
+      handleSnapErr('siteConfig/main')
+    );
+
+    const unsubSlides = onSnapshot(
+      query(collection(db, 'heroSlides'), orderBy('sortOrder', 'asc'), limit(20)),
+      (snap) => {
+        if (!snap.empty) {
+          setHasCustomFirestoreData(true);
+          setHeroSlides(
+            snap.docs.map((docSnap) => ({
+              id: docSnap.id,
+              kicker: docSnap.data().kicker,
+              titleLine1: docSnap.data().titleLine1,
+              titleLine2: docSnap.data().titleLine2,
+              description: docSnap.data().description,
+              image: resolveKvkAssetUrl(docSnap.data().image),
+              alt: docSnap.data().alt,
+              sortOrder: docSnap.data().sortOrder ?? 1,
+            }))
+          );
+        } else if (hasConfigInDbRef.current) {
+          setHeroSlides(DEFAULT_HERO_SLIDES);
+        }
+        markSettled();
+      },
+      handleSnapErr('heroSlides')
+    );
+
+    const unsubEvents = onSnapshot(
+      query(collection(db, 'events'), orderBy('createdAt', 'desc'), limit(30)),
+      (snap) => {
+        if (!snap.empty) {
+          setHasCustomFirestoreData(true);
+          setMajorEvents(
+            snap.docs.map((docSnap) => ({
+              id: docSnap.id,
+              title: docSnap.data().title,
+              date: docSnap.data().date,
+              summary: docSnap.data().summary,
+              fullReport: docSnap.data().fullReport,
+              venue: docSnap.data().venue,
+              collaborators: docSnap.data().collaborators,
+              image: resolveKvkAssetUrl(docSnap.data().image || ''),
+              customGraphic:
+                docSnap.data().customGraphic === 'viksit-krishi' ? 'viksit-krishi' : undefined,
+            }))
+          );
+        } else if (hasConfigInDbRef.current) {
+          setMajorEvents([]);
+        }
+        markSettled();
+      },
+      handleSnapErr('events')
+    );
+
+    const unsubNotices = onSnapshot(
+      query(collection(db, 'notices'), orderBy('createdAt', 'desc'), limit(30)),
+      (snap) => {
+        if (!snap.empty) {
+          setHasCustomFirestoreData(true);
+          setNotices(
+            snap.docs.map((docSnap) => ({
+              id: docSnap.id,
+              title: docSnap.data().title,
+              date: docSnap.data().date,
+              category: docSnap.data().category,
+            }))
+          );
+        } else if (hasConfigInDbRef.current) {
+          setNotices([]);
+        }
+        markSettled();
+      },
+      handleSnapErr('notices')
+    );
+
+    const unsubSeeds = onSnapshot(
+      query(collection(db, 'seedStock'), orderBy('createdAt', 'desc'), limit(50)),
+      (snap) => {
+        if (!snap.empty) {
+          setHasCustomFirestoreData(true);
+          setSeedStock(
+            snap.docs.map((docSnap) => ({
+              id: docSnap.id,
+              crop: docSnap.data().crop,
+              variety: docSnap.data().variety,
+              category: docSnap.data().category,
+              availableQty: docSnap.data().availableQty,
+              unitPrice: docSnap.data().unitPrice,
+              unit: docSnap.data().unit,
+              season: docSnap.data().season,
+              status: docSnap.data().status,
+            }))
+          );
+        } else if (hasConfigInDbRef.current) {
+          setSeedStock([]);
+        }
+        markSettled();
+      },
+      handleSnapErr('seedStock')
+    );
+
+    // Cross-tab BroadcastChannel + storage fallback listener for instant synchronization
+    let bc: BroadcastChannel | null = null;
+    if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
+      try {
+        bc = new BroadcastChannel(CMS_SYNC_CHANNEL);
+        bc.onmessage = (ev) => {
+          if (ev.data?.type === 'CMS_UPDATED') {
+            void refreshCmsData();
+          }
+        };
+      } catch {
+        bc = null;
+      }
+    }
+
+    const handleStorageSync = (ev: StorageEvent) => {
+      if (ev.key === CMS_SYNC_STORAGE_KEY) {
+        void refreshCmsData();
+      }
+    };
+    window.addEventListener('storage', handleStorageSync);
+
+    return () => {
+      unsubConfig();
+      unsubSlides();
+      unsubEvents();
+      unsubNotices();
+      unsubSeeds();
+      bc?.close();
+      window.removeEventListener('storage', handleStorageSync);
+    };
   }, [refreshCmsData]);
 
   const signInAdminWithGoogle = async () => {
@@ -347,6 +572,97 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     await signOut(auth);
   };
 
+  // Helper: on the very first admin write, seed starter collections if siteConfig/main does not exist yet
+  const ensureCmsInitialized = async (uid: string, customConfig?: SiteConfigData) => {
+    if (hasConfigInDbRef.current) return;
+    const configSnap = await getDoc(doc(db, 'siteConfig', 'main'));
+    if (configSnap.exists()) {
+      hasConfigInDbRef.current = true;
+      return;
+    }
+
+    const [slidesSnap, eventsSnap, noticesSnap, seedsSnap] = await Promise.all([
+      getDocs(query(collection(db, 'heroSlides'), limit(1))),
+      getDocs(query(collection(db, 'events'), limit(1))),
+      getDocs(query(collection(db, 'notices'), limit(1))),
+      getDocs(query(collection(db, 'seedStock'), limit(1))),
+    ]);
+
+    const batch = writeBatch(db);
+    const now = serverTimestamp();
+
+    batch.set(doc(db, 'siteConfig', 'main'), buildConfigPayload(customConfig ?? siteConfig, uid));
+
+    if (slidesSnap.empty) {
+      DEFAULT_HERO_SLIDES.forEach((s) => {
+        batch.set(doc(db, 'heroSlides', s.id), {
+          kicker: s.kicker.slice(0, 140),
+          titleLine1: s.titleLine1.slice(0, 100),
+          titleLine2: s.titleLine2.slice(0, 100),
+          description: s.description.slice(0, 400),
+          image: s.image.slice(0, 500),
+          alt: s.alt.slice(0, 200),
+          sortOrder: s.sortOrder,
+          authorId: uid,
+          createdAt: now,
+          updatedAt: now,
+        });
+      });
+    }
+
+    if (eventsSnap.empty) {
+      MAJOR_EVENTS.forEach((evt) => {
+        batch.set(doc(db, 'events', evt.id), {
+          title: evt.title.slice(0, 180),
+          date: evt.date.slice(0, 80),
+          summary: evt.summary.slice(0, 800),
+          fullReport: evt.fullReport.slice(0, 2500),
+          venue: evt.venue.slice(0, 200),
+          collaborators: evt.collaborators.slice(0, 250),
+          image: (evt.image || '').slice(0, 500),
+          customGraphic: evt.customGraphic === 'viksit-krishi' ? 'viksit-krishi' : 'none',
+          authorId: uid,
+          createdAt: now,
+          updatedAt: now,
+        });
+      });
+    }
+
+    if (noticesSnap.empty) {
+      LATEST_NOTICES.forEach((n) => {
+        batch.set(doc(db, 'notices', n.id), {
+          title: n.title.slice(0, 260),
+          date: n.date.slice(0, 60),
+          category: n.category,
+          authorId: uid,
+          createdAt: now,
+          updatedAt: now,
+        });
+      });
+    }
+
+    if (seedsSnap.empty) {
+      SEED_STOCK_INVENTORY.forEach((seed) => {
+        batch.set(doc(db, 'seedStock', seed.id), {
+          crop: seed.crop.slice(0, 100),
+          variety: seed.variety.slice(0, 180),
+          category: seed.category,
+          availableQty: seed.availableQty.slice(0, 60),
+          unitPrice: seed.unitPrice.slice(0, 40),
+          unit: seed.unit.slice(0, 30),
+          season: seed.season.slice(0, 80),
+          status: seed.status,
+          authorId: uid,
+          createdAt: now,
+          updatedAt: now,
+        });
+      });
+    }
+
+    await batch.commit();
+    hasConfigInDbRef.current = true;
+  };
+
   // Explicit admin action to seed starter KVK Pulwama content into Firestore
   const seedDefaultContent = async () => {
     const uid = auth.currentUser?.uid;
@@ -356,11 +672,7 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const batch = writeBatch(db);
       const now = serverTimestamp();
 
-      batch.set(doc(db, 'siteConfig', 'main'), {
-        ...siteConfig,
-        updatedBy: uid,
-        updatedAt: now,
-      });
+      batch.set(doc(db, 'siteConfig', 'main'), buildConfigPayload(siteConfig, uid));
 
       DEFAULT_HERO_SLIDES.slice(0, 3).forEach((s) => {
         batch.set(doc(db, 'heroSlides', s.id), {
@@ -421,6 +733,8 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       });
 
       await batch.commit();
+      hasConfigInDbRef.current = true;
+      broadcastCmsUpdate();
       await refreshCmsData();
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, path);
@@ -432,29 +746,30 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     if (!uid) throw new Error('Admin authentication required.');
     const path = 'siteConfig/main';
     try {
-      await setDoc(doc(db, 'siteConfig', 'main'), {
-        shortName: next.shortName.trim().slice(0, 100),
-        narsStatement: next.narsStatement.trim().slice(0, 800),
-        headName: next.headName.trim().slice(0, 120),
-        headRole: next.headRole.trim().slice(0, 150),
-        headMessage: next.headMessage.trim().slice(0, 2000),
-        aboutGenesis: next.aboutGenesis.trim().slice(0, 2000),
-        phone: next.phone.trim().slice(0, 40),
-        mobile: next.mobile.trim().slice(0, 40),
-        email: next.email.trim().slice(0, 120),
-        address: next.address.trim().slice(0, 300),
-        hours: next.hours.trim().slice(0, 160),
-        farmersTrained: next.farmersTrained.trim().slice(0, 30),
-        fldConducted: next.fldConducted.trim().slice(0, 30),
-        soilSamplesTested: next.soilSamplesTested.trim().slice(0, 30),
-        seedSuppliedQuintals: next.seedSuppliedQuintals.trim().slice(0, 30),
-        villagesAdopted: next.villagesAdopted.trim().slice(0, 30),
-        extensionActivities: next.extensionActivities.trim().slice(0, 30),
-        updatedBy: uid,
-        updatedAt: serverTimestamp(),
-      });
+      await ensureCmsInitialized(uid, next);
+      await setDoc(doc(db, 'siteConfig', 'main'), buildConfigPayload(next, uid));
       setSiteConfig(next);
       setHasCustomFirestoreData(true);
+      setLastUpdatedLabel(new Date().toLocaleDateString('en-GB'));
+      broadcastCmsUpdate();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, path);
+    }
+  };
+
+  const publishWebsiteChanges = async (configOverride?: SiteConfigData) => {
+    const uid = auth.currentUser?.uid;
+    if (!uid) throw new Error('Admin authentication required.');
+    const targetConfig = configOverride ?? siteConfig;
+    const path = 'siteConfig/main';
+    try {
+      await ensureCmsInitialized(uid, targetConfig);
+      await setDoc(doc(db, 'siteConfig', 'main'), buildConfigPayload(targetConfig, uid));
+      setSiteConfig(targetConfig);
+      setHasCustomFirestoreData(true);
+      setLastUpdatedLabel(new Date().toLocaleDateString('en-GB'));
+      broadcastCmsUpdate();
+      await refreshCmsData();
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, path);
     }
@@ -466,6 +781,7 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const docId = slide.id ? sanitizeId(slide.id) : sanitizeId(`slide-${Date.now()}`);
     const path = `heroSlides/${docId}`;
     try {
+      await ensureCmsInitialized(uid);
       const existingSnap = await getDoc(doc(db, 'heroSlides', docId));
       const payload = {
         kicker: slide.kicker.trim().slice(0, 140),
@@ -480,6 +796,7 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         updatedAt: serverTimestamp(),
       };
       await setDoc(doc(db, 'heroSlides', docId), payload);
+      broadcastCmsUpdate();
       await refreshCmsData();
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, path);
@@ -487,10 +804,14 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   };
 
   const deleteHeroSlide = async (id: string) => {
+    const uid = auth.currentUser?.uid;
+    if (!uid) throw new Error('Admin authentication required.');
     const docId = sanitizeId(id);
     const path = `heroSlides/${docId}`;
     try {
+      await ensureCmsInitialized(uid);
       await deleteDoc(doc(db, 'heroSlides', docId));
+      broadcastCmsUpdate();
       await refreshCmsData();
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, path);
@@ -503,6 +824,7 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const docId = evt.id ? sanitizeId(evt.id) : sanitizeId(`evt-${Date.now()}`);
     const path = `events/${docId}`;
     try {
+      await ensureCmsInitialized(uid);
       const existingSnap = await getDoc(doc(db, 'events', docId));
       const payload = {
         title: evt.title.trim().slice(0, 180),
@@ -518,6 +840,7 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         updatedAt: serverTimestamp(),
       };
       await setDoc(doc(db, 'events', docId), payload);
+      broadcastCmsUpdate();
       await refreshCmsData();
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, path);
@@ -525,10 +848,14 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   };
 
   const deleteMajorEvent = async (id: string) => {
+    const uid = auth.currentUser?.uid;
+    if (!uid) throw new Error('Admin authentication required.');
     const docId = sanitizeId(id);
     const path = `events/${docId}`;
     try {
+      await ensureCmsInitialized(uid);
       await deleteDoc(doc(db, 'events', docId));
+      broadcastCmsUpdate();
       await refreshCmsData();
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, path);
@@ -541,6 +868,7 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const docId = notice.id ? sanitizeId(notice.id) : sanitizeId(`notice-${Date.now()}`);
     const path = `notices/${docId}`;
     try {
+      await ensureCmsInitialized(uid);
       const existingSnap = await getDoc(doc(db, 'notices', docId));
       const payload = {
         title: notice.title.trim().slice(0, 260),
@@ -551,6 +879,7 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         updatedAt: serverTimestamp(),
       };
       await setDoc(doc(db, 'notices', docId), payload);
+      broadcastCmsUpdate();
       await refreshCmsData();
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, path);
@@ -558,10 +887,14 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   };
 
   const deleteNotice = async (id: string) => {
+    const uid = auth.currentUser?.uid;
+    if (!uid) throw new Error('Admin authentication required.');
     const docId = sanitizeId(id);
     const path = `notices/${docId}`;
     try {
+      await ensureCmsInitialized(uid);
       await deleteDoc(doc(db, 'notices', docId));
+      broadcastCmsUpdate();
       await refreshCmsData();
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, path);
@@ -574,6 +907,7 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const docId = seed.id ? sanitizeId(seed.id) : sanitizeId(`seed-${Date.now()}`);
     const path = `seedStock/${docId}`;
     try {
+      await ensureCmsInitialized(uid);
       const existingSnap = await getDoc(doc(db, 'seedStock', docId));
       const payload = {
         crop: seed.crop.trim().slice(0, 100),
@@ -589,6 +923,7 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         updatedAt: serverTimestamp(),
       };
       await setDoc(doc(db, 'seedStock', docId), payload);
+      broadcastCmsUpdate();
       await refreshCmsData();
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, path);
@@ -596,10 +931,14 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   };
 
   const deleteSeedStockItem = async (id: string) => {
+    const uid = auth.currentUser?.uid;
+    if (!uid) throw new Error('Admin authentication required.');
     const docId = sanitizeId(id);
     const path = `seedStock/${docId}`;
     try {
+      await ensureCmsInitialized(uid);
       await deleteDoc(doc(db, 'seedStock', docId));
+      broadcastCmsUpdate();
       await refreshCmsData();
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, path);
@@ -661,6 +1000,7 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         isAdmin,
         loadingCms,
         hasCustomFirestoreData,
+        lastUpdatedLabel,
         siteConfig,
         heroSlides,
         majorEvents,
@@ -670,6 +1010,7 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         signInAdminWithGoogle,
         signOutAdmin,
         refreshCmsData,
+        publishWebsiteChanges,
         seedDefaultContent,
         saveSiteConfig,
         saveHeroSlide,

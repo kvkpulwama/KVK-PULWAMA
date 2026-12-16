@@ -24,7 +24,7 @@ import { ContactSection } from './components/ContactSection';
 import { AdminPanel } from './components/AdminPanel';
 import { Footer } from './components/Footer';
 import { useKvkCms } from './context/KvkCmsContext';
-import { HelpCircle, X } from 'lucide-react';
+import { HelpCircle, X, ExternalLink, ShieldCheck } from 'lucide-react';
 
 const VALID_TABS: NavTabId[] = [
   'home',
@@ -41,8 +41,13 @@ const VALID_TABS: NavTabId[] = [
   'weather',
   'contact',
   'soil-lab',
-  'admin',
 ];
+
+function checkIsAdminRoute(): boolean {
+  if (typeof window === 'undefined') return false;
+  const path = window.location.pathname.replace(/\/+$/, '');
+  return path === '/admin' || window.location.hash === '#admin';
+}
 
 function getInitialTabFromHash(): NavTabId {
   if (typeof window === 'undefined') return 'home';
@@ -53,21 +58,30 @@ function getInitialTabFromHash(): NavTabId {
 
 export default function App() {
   const { siteConfig } = useKvkCms();
+  const [isAdminRoute, setIsAdminRoute] = useState<boolean>(checkIsAdminRoute);
   const [activeTab, setActiveTab] = useState<NavTabId>(getInitialTabFromHash);
   const [isAskExpertModalOpen, setIsAskExpertModalOpen] = useState(false);
 
   useEffect(() => {
-    if (!window.location.hash) {
+    if (!checkIsAdminRoute() && !window.location.hash) {
       window.history.replaceState(null, '', '#home');
     }
-    const handleHashChange = () => {
-      const next = window.location.hash.replace('#', '') as NavTabId;
-      if (VALID_TABS.includes(next)) {
-        setActiveTab(next);
+    const syncRoute = () => {
+      const adminActive = checkIsAdminRoute();
+      setIsAdminRoute(adminActive);
+      if (!adminActive) {
+        const next = window.location.hash.replace('#', '') as NavTabId;
+        if (VALID_TABS.includes(next)) {
+          setActiveTab(next);
+        }
       }
     };
-    window.addEventListener('hashchange', handleHashChange);
-    return () => window.removeEventListener('hashchange', handleHashChange);
+    window.addEventListener('hashchange', syncRoute);
+    window.addEventListener('popstate', syncRoute);
+    return () => {
+      window.removeEventListener('hashchange', syncRoute);
+      window.removeEventListener('popstate', syncRoute);
+    };
   }, []);
 
   const handleNavigateTab = (tab: NavTabId) => {
@@ -77,6 +91,54 @@ export default function App() {
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  if (isAdminRoute) {
+    return (
+      <div className="min-h-screen bg-[#f8f4eb] text-stone-900 flex flex-col font-sans selection:bg-[#255234] selection:text-white">
+        <header className="w-full bg-[#1b3c25] text-white border-b-2 border-[#e6b355]">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-lg bg-white p-1 shrink-0 flex items-center justify-center">
+                <img
+                  src="/assets/aistudio/SKUASTK_LOGO_48850306.png"
+                  alt="SKUAST-Kashmir Logo"
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-contain"
+                />
+              </div>
+              <div>
+                <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#e6b355]">
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>KVK Pulwama · Dedicated Admin Console</span>
+                </div>
+                <h1 className="font-display text-sm sm:text-base font-bold text-white leading-tight">
+                  Krishi Vigyan Kendra Malangpora — Portal Management
+                </h1>
+              </div>
+            </div>
+
+            <a
+              href="/#home"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#e6b355] hover:bg-[#d9a443] text-stone-950 text-xs font-bold transition-colors"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              <span>Open Public Website (New Tab)</span>
+            </a>
+          </div>
+        </header>
+
+        <main className="flex-1 w-full">
+          <AdminPanel />
+        </main>
+
+        <footer className="bg-[#132b1a] text-emerald-200/80 text-[11px] py-3 px-4 sm:px-6 text-center border-t border-white/10">
+          © 2026 Krishi Vigyan Kendra Malangpora, Pulwama · Standalone Content Management Console
+        </footer>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#f8f4eb] text-stone-900 flex flex-col font-sans selection:bg-[#255234] selection:text-white">
@@ -262,8 +324,6 @@ export default function App() {
           </div>
         )}
 
-        {/* #admin */}
-        {activeTab === 'admin' && <AdminPanel />}
       </main>
 
       {/* Diagnostic Visit / Ask Agro-Scientist Modal */}

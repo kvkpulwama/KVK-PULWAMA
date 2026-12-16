@@ -1,5 +1,5 @@
 import React from 'react';
-import { Mail, Phone, Facebook, Twitter, Instagram, MessageCircle, ShieldCheck } from 'lucide-react';
+import { Mail, Phone, Facebook, Twitter, Instagram, MessageCircle } from 'lucide-react';
 import { NavTabId } from './Navbar';
 import { useKvkCms } from '../context/KvkCmsContext';
 
@@ -8,7 +8,7 @@ interface HeaderProps {
 }
 
 export const Header: React.FC<HeaderProps> = ({ onNavigateTab }) => {
-  const { siteConfig, isAdmin } = useKvkCms();
+  const { siteConfig } = useKvkCms();
 
   return (
     <header className="w-full text-white">
@@ -33,15 +33,6 @@ export const Header: React.FC<HeaderProps> = ({ onNavigateTab }) => {
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => onNavigateTab && onNavigateTab('admin')}
-              className="mr-1.5 px-2.5 py-1 rounded bg-white/10 hover:bg-[#e6b355] hover:text-stone-950 text-emerald-100 text-[11px] font-bold inline-flex items-center gap-1 transition-colors whitespace-nowrap shrink-0"
-              title="Open KVK Pulwama Admin Panel"
-            >
-              <ShieldCheck className="w-3 h-3 shrink-0" />
-              <span>{isAdmin ? 'Admin Console' : 'Admin'}</span>
-            </button>
             <a
               href="https://www.facebook.com"
               target="_blank"

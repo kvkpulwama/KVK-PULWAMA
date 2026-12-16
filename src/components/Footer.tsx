@@ -167,18 +167,6 @@ export const Footer: React.FC<FooterProps> = ({ onNavigateTab }) => {
           </span>
           <span>
             National Agricultural Research System (NARS) · ATARI Zone-I, Ludhiana
-            {onNavigateTab && (
-              <>
-                {' · '}
-                <button
-                  type="button"
-                  onClick={() => onNavigateTab('admin')}
-                  className="text-[#e6b355] hover:underline font-semibold"
-                >
-                  Admin Panel
-                </button>
-              </>
-            )}
           </span>
         </div>
       </div>

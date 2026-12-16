@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   ShieldCheck,
   LogIn,
@@ -19,6 +19,7 @@ import {
   AlertTriangle,
   X,
   Upload,
+  Globe,
 } from 'lucide-react';
 import { useKvkCms, SiteConfigData, HeroSlideItem } from '../context/KvkCmsContext';
 import { KVK_ASSETS, MajorEventItem } from '../data/kvkData';
@@ -51,6 +52,7 @@ export const AdminPanel: React.FC = () => {
     signInAdminWithGoogle,
     signOutAdmin,
     refreshCmsData,
+    publishWebsiteChanges,
     seedDefaultContent,
     saveSiteConfig,
     saveHeroSlide,
@@ -70,6 +72,12 @@ export const AdminPanel: React.FC = () => {
   const [statusMsg, setStatusMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  const pagesFormRef = useRef<HTMLFormElement>(null);
+  const eventsFormRef = useRef<HTMLFormElement>(null);
+  const slidesFormRef = useRef<HTMLFormElement>(null);
+  const noticesFormRef = useRef<HTMLFormElement>(null);
+  const seedsFormRef = useRef<HTMLFormElement>(null);
 
   // Page & SiteConfig state
   const [configForm, setConfigForm] = useState<SiteConfigData>(siteConfig);
@@ -181,15 +189,99 @@ export const AdminPanel: React.FC = () => {
     }
   };
 
+  const hasUnsavedConfig = JSON.stringify(configForm) !== JSON.stringify(siteConfig);
+  const hasUnsavedActiveItem =
+    (activeSubTab === 'events' &&
+      Boolean(
+        editingEventId ||
+          eventForm.title.trim() ||
+          eventForm.summary.trim() ||
+          eventForm.fullReport.trim()
+      )) ||
+    (activeSubTab === 'slides' &&
+      Boolean(
+        editingSlideId ||
+          slideForm.titleLine1.trim() ||
+          slideForm.titleLine2.trim() ||
+          slideForm.description.trim()
+      )) ||
+    (activeSubTab === 'notices' && Boolean(editingNoticeId || noticeForm.title.trim())) ||
+    (activeSubTab === 'seeds' &&
+      Boolean(editingSeedId || seedForm.crop.trim() || seedForm.variety.trim()));
+  const hasPendingChanges = hasUnsavedConfig || hasUnsavedActiveItem;
+
   const handleSaveSiteConfig = async (e: React.FormEvent) => {
     e.preventDefault();
     setStatusMsg(null);
     setBusyAction('save-config');
     try {
       await saveSiteConfig(configForm);
-      showSuccess('Homepage, Head Message, About text, Contact info, and KPI counters saved.');
+      showSuccess('Homepage, Head Message, About text, Contact info, and KPI counters updated live on the website.');
     } catch (err) {
       showError(err, 'Could not save page settings. Check field lengths.');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handlePublishAllToWebsite = async () => {
+    setStatusMsg(null);
+
+    if (activeSubTab === 'pages' && pagesFormRef.current) {
+      if (!pagesFormRef.current.reportValidity()) return;
+    }
+
+    if (activeSubTab === 'events' && hasUnsavedActiveItem && eventsFormRef.current) {
+      if (!eventsFormRef.current.reportValidity()) return;
+    } else if (activeSubTab === 'slides' && hasUnsavedActiveItem && slidesFormRef.current) {
+      if (!slidesFormRef.current.reportValidity()) return;
+    } else if (activeSubTab === 'notices' && hasUnsavedActiveItem && noticesFormRef.current) {
+      if (!noticesFormRef.current.reportValidity()) return;
+    } else if (activeSubTab === 'seeds' && hasUnsavedActiveItem && seedsFormRef.current) {
+      if (!seedsFormRef.current.reportValidity()) return;
+    }
+
+    setBusyAction('publish-website');
+    try {
+      if (activeSubTab === 'events' && hasUnsavedActiveItem) {
+        await saveMajorEvent({
+          id: editingEventId ?? undefined,
+          title: eventForm.title,
+          date: eventForm.date,
+          venue: eventForm.venue,
+          collaborators: eventForm.collaborators,
+          summary: eventForm.summary,
+          fullReport: eventForm.fullReport,
+          image: eventForm.customGraphic === 'viksit-krishi' ? '' : eventForm.image,
+          customGraphic: eventForm.customGraphic === 'viksit-krishi' ? 'viksit-krishi' : undefined,
+        });
+        resetEventForm();
+      } else if (activeSubTab === 'slides' && hasUnsavedActiveItem) {
+        await saveHeroSlide({
+          id: editingSlideId ?? undefined,
+          ...slideForm,
+        });
+        resetSlideForm();
+      } else if (activeSubTab === 'notices' && hasUnsavedActiveItem) {
+        await saveNotice({
+          id: editingNoticeId ?? undefined,
+          title: noticeForm.title,
+          date: noticeForm.date,
+          category: noticeForm.category,
+        });
+        resetNoticeForm();
+      } else if (activeSubTab === 'seeds' && hasUnsavedActiveItem) {
+        await saveSeedStockItem({
+          id: editingSeedId ?? undefined,
+          ...seedForm,
+        });
+        resetSeedForm();
+      }
+
+      await publishWebsiteChanges(configForm);
+      showSuccess('Website updated! All changes are now live for end users.');
+    } catch (err) {
+      showError(err, 'Could not update changes on the website. Please check your inputs.');
     } finally {
       setBusyAction(null);
     }
@@ -665,26 +757,50 @@ export const AdminPanel: React.FC = () => {
       {/* Top Admin Header */}
       <div className="bg-[#255234] text-white rounded-xl p-5 sm:p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1">
-          <div className="flex items-center gap-2 text-xs text-[#e6b355] font-bold uppercase tracking-wider">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-[#e6b355] font-bold uppercase tracking-wider">
             <ShieldCheck className="w-4 h-4" />
             <span>KVK Pulwama Content Management Console</span>
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-900/70 text-emerald-200 text-[10px] font-semibold normal-case tracking-normal">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              Live Auto-Sync Active
+            </span>
           </div>
           <h2 className="font-display text-xl sm:text-2xl font-bold">
             Portal Editor &amp; Event Publisher
           </h2>
           <p className="text-xs text-emerald-100">
-            Signed in as <strong>{user.email}</strong> · Changes publish immediately to all visitors.
+            Signed in as <strong>{user.email}</strong> · Changes automatically sync live to the main website for all visitors.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
+            onClick={() => void handlePublishAllToWebsite()}
+            disabled={busyAction === 'publish-website'}
+            className={`px-4 py-2.5 rounded-lg text-xs font-extrabold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 shadow-sm ${
+              hasPendingChanges
+                ? 'bg-[#e6b355] hover:bg-[#d8a03f] text-stone-950 ring-2 ring-white/80'
+                : 'bg-[#e6b355] hover:bg-[#d8a03f] text-stone-950'
+            }`}
+          >
+            <Globe className={`w-4 h-4 ${busyAction === 'publish-website' ? 'animate-spin' : ''}`} />
+            <span>
+              {busyAction === 'publish-website'
+                ? 'Updating Website...'
+                : hasPendingChanges
+                ? 'Update Changes on Website •'
+                : 'Update Changes on Website'}
+            </span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => void handleSeedContent()}
             disabled={busyAction === 'seed'}
-            className="px-3.5 py-2 rounded-lg bg-[#e6b355] hover:bg-[#d8a03f] text-stone-950 text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+            className="px-3.5 py-2 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
           >
-            <Database className="w-3.5 h-3.5" />
+            <Database className="w-3.5 h-3.5 text-[#e6b355]" />
             <span>
               {busyAction === 'seed'
                 ? 'Syncing...'
@@ -788,6 +904,7 @@ export const AdminPanel: React.FC = () => {
       {/* TAB 1: PAGE TEXT & STATS */}
       {activeSubTab === 'pages' && (
         <form
+          ref={pagesFormRef}
           onSubmit={handleSaveSiteConfig}
           className="bg-white border border-stone-200 rounded-xl p-5 sm:p-6 space-y-6 shadow-xs"
         >
@@ -1042,6 +1159,7 @@ export const AdminPanel: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Upload / Edit Form */}
           <form
+            ref={eventsFormRef}
             onSubmit={handleSaveEvent}
             className="lg:col-span-5 bg-white border border-stone-200 rounded-xl p-5 space-y-4 shadow-xs text-xs"
           >
@@ -1298,6 +1416,7 @@ export const AdminPanel: React.FC = () => {
       {activeSubTab === 'slides' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <form
+            ref={slidesFormRef}
             onSubmit={handleSaveSlide}
             className="lg:col-span-5 bg-white border border-stone-200 rounded-xl p-5 space-y-4 shadow-xs text-xs"
           >
@@ -1545,6 +1664,7 @@ export const AdminPanel: React.FC = () => {
       {activeSubTab === 'notices' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <form
+            ref={noticesFormRef}
             onSubmit={handleSaveNotice}
             className="lg:col-span-5 bg-white border border-stone-200 rounded-xl p-5 space-y-4 shadow-xs text-xs"
           >
@@ -1686,6 +1806,7 @@ export const AdminPanel: React.FC = () => {
       {activeSubTab === 'seeds' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <form
+            ref={seedsFormRef}
             onSubmit={handleSaveSeed}
             className="lg:col-span-4 bg-white border border-stone-200 rounded-xl p-5 space-y-3.5 shadow-xs text-xs"
           >

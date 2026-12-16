@@ -15,8 +15,7 @@ export type NavTabId =
   | 'gallery'
   | 'weather'
   | 'contact'
-  | 'soil-lab'
-  | 'admin';
+  | 'soil-lab';
 
 interface NavbarProps {
   activeTab: NavTabId;

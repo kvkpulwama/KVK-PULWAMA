@@ -8,7 +8,7 @@ interface BreakingTickerProps {
 }
 
 export const BreakingTicker: React.FC<BreakingTickerProps> = ({ onNavigateTab }) => {
-  const { notices } = useKvkCms();
+  const { notices, lastUpdatedLabel } = useKvkCms();
 
   const handleNoticeClick = (category: string) => {
     if (!onNavigateTab) return;
@@ -50,7 +50,7 @@ export const BreakingTicker: React.FC<BreakingTickerProps> = ({ onNavigateTab })
 
         {/* Right Updated Stamp */}
         <span className="hidden md:inline text-[11px] text-stone-500 tabular-nums shrink-0">
-          Updated 12/11/2026
+          Updated {lastUpdatedLabel}
         </span>
       </div>
     </div>
