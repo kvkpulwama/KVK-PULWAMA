@@ -60,6 +60,7 @@ export interface HeroSlideItem {
   description: string;
   image: string;
   alt: string;
+  imageFit?: 'auto' | 'cover' | 'contain';
   sortOrder: number;
 }
 
@@ -91,42 +92,6 @@ const DEFAULT_SITE_CONFIG: SiteConfigData = {
   villagesAdopted: KVK_INFO.stats.villagesAdopted,
   extensionActivities: KVK_INFO.stats.extensionActivities,
 };
-
-const DEFAULT_HERO_SLIDES: HeroSlideItem[] = [
-  {
-    id: 'slide-1',
-    kicker: 'SKUAST-KASHMIR · ICAR · PULWAMA VALLEY',
-    titleLine1: 'Empowering Farmers',
-    titleLine2: 'Through Science',
-    description:
-      'Field demonstrations, training and applied research strengthening temperate horticulture & saffron across District Pulwama.',
-    image: KVK_ASSETS.saffronKarewa,
-    alt: 'Saffron crocus fields in Pampore Karewas with Himalayan mountains in Pulwama',
-    sortOrder: 1,
-  },
-  {
-    id: 'slide-2',
-    kicker: 'HIGH DENSITY HORTICULTURE · MALANGPORA CAMPUS',
-    titleLine1: 'Modern Apple',
-    titleLine2: 'Mother Block',
-    description:
-      'Inaugurated by Hon’ble Vice Chancellor SKUAST-K to supply virus-indexed clonal rootstocks and boost orchard profitability.',
-    image: KVK_ASSETS.appleMotherBlock,
-    alt: 'High-Density Apple Mother Block at KVK Malangpora, Pulwama',
-    sortOrder: 2,
-  },
-  {
-    id: 'slide-3',
-    kicker: 'ON-FARM TESTING · FRONTLINE DEMONSTRATIONS',
-    titleLine1: 'Lab to Land',
-    titleLine2: 'Extension Impact',
-    description:
-      'Bringing certified Shalimar Rice-4, oilseed CFLDs, and Soil Health Cards directly to 94 villages across Pulwama.',
-    image: KVK_ASSETS.fieldDayFarmers,
-    alt: 'Farmers and scientists during Field Day in Pulwama',
-    sortOrder: 3,
-  },
-];
 
 const BOOTSTRAPPED_ADMIN_EMAIL = 'pcpulwama@gmail.com';
 const CMS_SYNC_CHANNEL = 'kvk-pulwama-cms-sync';
@@ -265,7 +230,7 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [lastUpdatedLabel, setLastUpdatedLabel] = useState<string>('12/11/2026');
 
   const [siteConfig, setSiteConfig] = useState<SiteConfigData>(DEFAULT_SITE_CONFIG);
-  const [heroSlides, setHeroSlides] = useState<HeroSlideItem[]>(DEFAULT_HERO_SLIDES);
+  const [heroSlides, setHeroSlides] = useState<HeroSlideItem[]>([]);
   const [majorEvents, setMajorEvents] = useState<MajorEventItem[]>(MAJOR_EVENTS);
   const [notices, setNotices] = useState<NoticeItem[]>(LATEST_NOTICES);
   const [seedStock, setSeedStock] = useState<SeedStockItem[]>(SEED_STOCK_INVENTORY);
@@ -325,15 +290,18 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setHeroSlides(
           slidesSnap.docs.map((docSnap) => ({
             id: docSnap.id,
-            kicker: docSnap.data().kicker,
-            titleLine1: docSnap.data().titleLine1,
-            titleLine2: docSnap.data().titleLine2,
-            description: docSnap.data().description,
+            kicker: docSnap.data().kicker ?? '',
+            titleLine1: docSnap.data().titleLine1 ?? '',
+            titleLine2: docSnap.data().titleLine2 ?? '',
+            description: docSnap.data().description ?? '',
             image: resolveKvkAssetUrl(docSnap.data().image),
-            alt: docSnap.data().alt,
+            alt: docSnap.data().alt ?? '',
+            imageFit: docSnap.data().imageFit ?? 'auto',
             sortOrder: docSnap.data().sortOrder ?? 1,
           }))
         );
+      } else {
+        setHeroSlides([]);
       }
 
       if (!eventsSnap.empty) {
@@ -438,17 +406,18 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           setHeroSlides(
             snap.docs.map((docSnap) => ({
               id: docSnap.id,
-              kicker: docSnap.data().kicker,
-              titleLine1: docSnap.data().titleLine1,
-              titleLine2: docSnap.data().titleLine2,
-              description: docSnap.data().description,
+              kicker: docSnap.data().kicker ?? '',
+              titleLine1: docSnap.data().titleLine1 ?? '',
+              titleLine2: docSnap.data().titleLine2 ?? '',
+              description: docSnap.data().description ?? '',
               image: resolveKvkAssetUrl(docSnap.data().image),
-              alt: docSnap.data().alt,
+              alt: docSnap.data().alt ?? '',
+              imageFit: docSnap.data().imageFit ?? 'auto',
               sortOrder: docSnap.data().sortOrder ?? 1,
             }))
           );
-        } else if (hasConfigInDbRef.current) {
-          setHeroSlides(DEFAULT_HERO_SLIDES);
+        } else {
+          setHeroSlides([]);
         }
         markSettled();
       },
@@ -581,8 +550,7 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       return;
     }
 
-    const [slidesSnap, eventsSnap, noticesSnap, seedsSnap] = await Promise.all([
-      getDocs(query(collection(db, 'heroSlides'), limit(1))),
+    const [eventsSnap, noticesSnap, seedsSnap] = await Promise.all([
       getDocs(query(collection(db, 'events'), limit(1))),
       getDocs(query(collection(db, 'notices'), limit(1))),
       getDocs(query(collection(db, 'seedStock'), limit(1))),
@@ -592,23 +560,6 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const now = serverTimestamp();
 
     batch.set(doc(db, 'siteConfig', 'main'), buildConfigPayload(customConfig ?? siteConfig, uid));
-
-    if (slidesSnap.empty) {
-      DEFAULT_HERO_SLIDES.forEach((s) => {
-        batch.set(doc(db, 'heroSlides', s.id), {
-          kicker: s.kicker.slice(0, 140),
-          titleLine1: s.titleLine1.slice(0, 100),
-          titleLine2: s.titleLine2.slice(0, 100),
-          description: s.description.slice(0, 400),
-          image: s.image.slice(0, 500),
-          alt: s.alt.slice(0, 200),
-          sortOrder: s.sortOrder,
-          authorId: uid,
-          createdAt: now,
-          updatedAt: now,
-        });
-      });
-    }
 
     if (eventsSnap.empty) {
       MAJOR_EVENTS.forEach((evt) => {
@@ -673,21 +624,6 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const now = serverTimestamp();
 
       batch.set(doc(db, 'siteConfig', 'main'), buildConfigPayload(siteConfig, uid));
-
-      DEFAULT_HERO_SLIDES.slice(0, 3).forEach((s) => {
-        batch.set(doc(db, 'heroSlides', s.id), {
-          kicker: s.kicker.slice(0, 140),
-          titleLine1: s.titleLine1.slice(0, 100),
-          titleLine2: s.titleLine2.slice(0, 100),
-          description: s.description.slice(0, 400),
-          image: s.image.slice(0, 500),
-          alt: s.alt.slice(0, 200),
-          sortOrder: s.sortOrder,
-          authorId: uid,
-          createdAt: now,
-          updatedAt: now,
-        });
-      });
 
       MAJOR_EVENTS.slice(0, 6).forEach((evt) => {
         batch.set(doc(db, 'events', evt.id), {
@@ -784,12 +720,13 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       await ensureCmsInitialized(uid);
       const existingSnap = await getDoc(doc(db, 'heroSlides', docId));
       const payload = {
-        kicker: slide.kicker.trim().slice(0, 140),
-        titleLine1: slide.titleLine1.trim().slice(0, 100),
-        titleLine2: slide.titleLine2.trim().slice(0, 100),
-        description: slide.description.trim().slice(0, 400),
-        image: slide.image.trim().slice(0, 500),
-        alt: slide.alt.trim().slice(0, 200),
+        kicker: (slide.kicker || '').trim().slice(0, 140),
+        titleLine1: (slide.titleLine1 || '').trim().slice(0, 100),
+        titleLine2: (slide.titleLine2 || '').trim().slice(0, 100),
+        description: (slide.description || '').trim().slice(0, 400),
+        image: slide.image.trim().slice(0, 800000),
+        alt: (slide.alt || '').trim().slice(0, 200),
+        imageFit: slide.imageFit === 'cover' || slide.imageFit === 'contain' ? slide.imageFit : 'auto',
         sortOrder: Number(slide.sortOrder) || 1,
         authorId: existingSnap.exists() ? existingSnap.data().authorId : uid,
         createdAt: existingSnap.exists() ? existingSnap.data().createdAt : serverTimestamp(),
@@ -833,7 +770,7 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         fullReport: evt.fullReport.trim().slice(0, 2500),
         venue: evt.venue.trim().slice(0, 200),
         collaborators: evt.collaborators.trim().slice(0, 250),
-        image: (evt.image || '').trim().slice(0, 500),
+        image: (evt.image || '').trim().slice(0, 800000),
         customGraphic: evt.customGraphic === 'viksit-krishi' ? 'viksit-krishi' : 'none',
         authorId: existingSnap.exists() ? existingSnap.data().authorId : uid,
         createdAt: existingSnap.exists() ? existingSnap.data().createdAt : serverTimestamp(),

@@ -63,7 +63,7 @@ export const MandateCardsSection: React.FC<MandateCardsSectionProps> = ({
           {cards.map((card) => (
             <div
               key={card.id}
-              className="flex flex-col justify-between bg-white border border-stone-200 rounded-md overflow-hidden text-center shadow-2xs hover:shadow-sm transition-shadow"
+              className="group flex flex-col justify-between bg-white border border-stone-200 hover:border-[#255234]/40 rounded-lg overflow-hidden text-center shadow-2xs hover:shadow-md hover:-translate-y-1 transition-all duration-300"
             >
               <div>
                 <div className="w-full aspect-4/3 overflow-hidden bg-stone-100">

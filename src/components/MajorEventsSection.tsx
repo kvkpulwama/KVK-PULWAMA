@@ -27,10 +27,10 @@ export const MajorEventsSection: React.FC = () => {
             <article
               key={evt.id}
               onClick={() => setSelectedEvent(evt)}
-              className="bg-white rounded-md shadow-sm hover:shadow-md transition-shadow overflow-hidden flex flex-col cursor-pointer group"
+              className="bg-white rounded-lg shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 overflow-hidden flex flex-col cursor-pointer group"
             >
               <div className="p-2 pb-0">
-                <div className="w-full aspect-16/10 overflow-hidden bg-stone-100">
+                <div className="w-full aspect-16/10 overflow-hidden bg-stone-100 rounded-sm">
                   {evt.customGraphic === 'viksit-krishi' ? (
                     <ViksitKrishiGraphic />
                   ) : (
@@ -38,19 +38,27 @@ export const MajorEventsSection: React.FC = () => {
                       src={evt.image}
                       alt={evt.title}
                       referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     />
                   )}
                 </div>
               </div>
 
-              <div className="p-4 sm:p-5 flex-1 flex flex-col">
-                <h3 className="text-base font-bold text-[#255234] group-hover:text-[#173621] transition-colors leading-snug mb-2.5">
-                  {evt.title}
-                </h3>
-                <p className="text-xs sm:text-[13px] text-stone-600 leading-relaxed">
-                  {evt.summary}
-                </p>
+              <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3">
+                <div>
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#8c5d22] mb-1">
+                    {evt.date}
+                  </div>
+                  <h3 className="text-base font-bold text-[#255234] group-hover:text-[#173621] transition-colors leading-snug mb-2">
+                    {evt.title}
+                  </h3>
+                  <p className="text-xs sm:text-[13px] text-stone-600 leading-relaxed line-clamp-3">
+                    {evt.summary}
+                  </p>
+                </div>
+                <div className="text-xs font-bold text-[#255234] group-hover:text-[#8c5d22] transition-colors">
+                  Read Full Report →
+                </div>
               </div>
             </article>
           ))}

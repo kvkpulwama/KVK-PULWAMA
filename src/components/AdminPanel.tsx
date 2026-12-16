@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   ShieldCheck,
   LogIn,
@@ -22,19 +22,10 @@ import {
   Globe,
 } from 'lucide-react';
 import { useKvkCms, SiteConfigData, HeroSlideItem } from '../context/KvkCmsContext';
-import { KVK_ASSETS, MajorEventItem } from '../data/kvkData';
+import { MajorEventItem } from '../data/kvkData';
 import { NoticeItem, SeedStockItem } from '../types/kvk';
 
 type AdminTab = 'pages' | 'events' | 'slides' | 'notices' | 'seeds' | 'admins';
-
-const PRESET_PHOTOS = [
-  { label: 'Saffron Karewa Fields (Pampore)', url: KVK_ASSETS.saffronKarewa },
-  { label: 'High-Density Apple Mother Block', url: KVK_ASSETS.appleMotherBlock },
-  { label: 'Farmers Field Day (Shalimar Rice-4)', url: KVK_ASSETS.fieldDayFarmers },
-  { label: 'Orchard Diagnostic Visit', url: KVK_ASSETS.orchardDiagnostic },
-  { label: 'KVK Seminar Hall & SAC Meeting', url: KVK_ASSETS.eventsSeminar },
-  { label: 'Head KVK Pulwama Address', url: KVK_ASSETS.headKvkMessage },
-];
 
 export const AdminPanel: React.FC = () => {
   const {
@@ -103,21 +94,60 @@ export const AdminPanel: React.FC = () => {
     collaborators: 'KVK Pulwama (SKUAST-K)',
     summary: '',
     fullReport: '',
-    image: KVK_ASSETS.eventsSeminar,
+    image: '',
     customGraphic: 'none',
   });
 
   // Hero Slide form state
   const [editingSlideId, setEditingSlideId] = useState<string | null>(null);
   const [slideForm, setSlideForm] = useState<Omit<HeroSlideItem, 'id'>>({
-    kicker: 'SKUAST-KASHMIR · ICAR · PULWAMA VALLEY',
+    kicker: '',
     titleLine1: '',
     titleLine2: '',
     description: '',
-    image: KVK_ASSETS.saffronKarewa,
-    alt: 'Krishi Vigyan Kendra Pulwama field demonstration',
+    image: '',
+    alt: '',
+    imageFit: 'auto',
     sortOrder: heroSlides.length + 1,
   });
+
+  // Dynamic photo presets built strictly from images uploaded/updated by the admin
+  const dynamicPhotoPresets = useMemo(() => {
+    const seen = new Set<string>();
+    const list: { label: string; url: string }[] = [];
+
+    const isDynamicUpdatedPhoto = (url: string | undefined) => {
+      if (!url) return false;
+      const trimmed = url.trim();
+      if (!trimmed) return false;
+      return (
+        trimmed.startsWith('data:image/') ||
+        trimmed.startsWith('/uploads/') ||
+        /^https?:\/\//i.test(trimmed)
+      );
+    };
+
+    heroSlides.forEach((s) => {
+      if (isDynamicUpdatedPhoto(s.image) && !seen.has(s.image)) {
+        seen.add(s.image);
+        const name =
+          `${s.titleLine1 || ''} ${s.titleLine2 || ''}`.trim() ||
+          s.alt ||
+          s.kicker ||
+          `Hero Slide #${s.sortOrder}`;
+        list.push({ label: `Hero #${s.sortOrder} · ${name.slice(0, 48)}`, url: s.image });
+      }
+    });
+
+    majorEvents.forEach((evt) => {
+      if (isDynamicUpdatedPhoto(evt.image) && evt.image && !seen.has(evt.image)) {
+        seen.add(evt.image);
+        list.push({ label: `Event · ${evt.title.slice(0, 48)}`, url: evt.image });
+      }
+    });
+
+    return list;
+  }, [heroSlides, majorEvents]);
 
   // Notice form state
   const [editingNoticeId, setEditingNoticeId] = useState<string | null>(null);
@@ -181,7 +211,7 @@ export const AdminPanel: React.FC = () => {
     setBusyAction('seed');
     try {
       await seedDefaultContent();
-      showSuccess('Default KVK Pulwama pages, events, slides, notices, and seed stock synced to cloud database.');
+      showSuccess('KVK Pulwama pages, events, notices, and seed stock synced to cloud database.');
     } catch (err) {
       showError(err, 'Failed to sync default content.');
     } finally {
@@ -201,9 +231,11 @@ export const AdminPanel: React.FC = () => {
     (activeSubTab === 'slides' &&
       Boolean(
         editingSlideId ||
+          slideForm.kicker.trim() ||
           slideForm.titleLine1.trim() ||
           slideForm.titleLine2.trim() ||
-          slideForm.description.trim()
+          slideForm.description.trim() ||
+          slideForm.image.trim()
       )) ||
     (activeSubTab === 'notices' && Boolean(editingNoticeId || noticeForm.title.trim())) ||
     (activeSubTab === 'seeds' &&
@@ -296,7 +328,7 @@ export const AdminPanel: React.FC = () => {
       collaborators: 'KVK Pulwama (SKUAST-K)',
       summary: '',
       fullReport: '',
-      image: KVK_ASSETS.eventsSeminar,
+      image: '',
       customGraphic: 'none',
     });
   };
@@ -310,7 +342,7 @@ export const AdminPanel: React.FC = () => {
       collaborators: evt.collaborators,
       summary: evt.summary,
       fullReport: evt.fullReport,
-      image: evt.image || KVK_ASSETS.eventsSeminar,
+      image: evt.image || '',
       customGraphic: evt.customGraphic === 'viksit-krishi' ? 'viksit-krishi' : 'none',
     });
   };
@@ -354,16 +386,11 @@ export const AdminPanel: React.FC = () => {
       reader.onerror = () => reject(new Error('Could not read the selected photo file.'));
       reader.onload = () => {
         const rawUrl = reader.result as string;
-        // Compress/resize large camera photos cleanly on canvas
         const img = new Image();
         img.onerror = () => reject(new Error('Invalid image file.'));
         img.onload = () => {
           const maxDim = kind === 'hero' ? 1600 : 1200;
           let { width, height } = img;
-          if (width <= maxDim && file.size <= 1.2 * 1024 * 1024) {
-            resolve(rawUrl);
-            return;
-          }
           if (width > maxDim) {
             height = Math.round((height * maxDim) / width);
             width = maxDim;
@@ -376,31 +403,38 @@ export const AdminPanel: React.FC = () => {
             resolve(rawUrl);
             return;
           }
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, width, height);
           ctx.drawImage(img, 0, 0, width, height);
-          const outMime = file.type === 'image/png' && file.size <= 1.5 * 1024 * 1024
-            ? 'image/png'
-            : 'image/jpeg';
-          resolve(canvas.toDataURL(outMime, 0.85));
+
+          let encoded = canvas.toDataURL('image/jpeg', 0.9);
+          if (encoded.length > 720000) {
+            encoded = canvas.toDataURL('image/jpeg', 0.8);
+          }
+          if (encoded.length > 740000) {
+            const scale = 0.8;
+            canvas.width = Math.max(400, Math.round(width * scale));
+            canvas.height = Math.max(240, Math.round(height * scale));
+            const ctx2 = canvas.getContext('2d');
+            if (ctx2) {
+              ctx2.fillStyle = '#ffffff';
+              ctx2.fillRect(0, 0, canvas.width, canvas.height);
+              ctx2.drawImage(img, 0, 0, canvas.width, canvas.height);
+              encoded = canvas.toDataURL('image/jpeg', 0.78);
+            }
+          }
+          if (encoded.length > 790000) {
+            reject(new Error('Image is still too large after compression. Please choose a smaller file.'));
+            return;
+          }
+          resolve(encoded);
         };
         img.src = rawUrl;
       };
       reader.readAsDataURL(file);
     });
 
-    const token = await user.getIdToken();
-    const res = await fetch('/api/upload', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({ dataUrl, kind }),
-    });
-    const body = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
-    if (!res.ok || !body.url) {
-      throw new Error(body.error || 'Photo upload failed on server.');
-    }
-    return body.url;
+    return dataUrl;
   };
 
   const handlePhotoFileChange = async (
@@ -420,17 +454,18 @@ export const AdminPanel: React.FC = () => {
         setSlideForm((prev) => ({
           ...prev,
           image: uploadedUrl,
-          alt:
-            prev.alt === 'Krishi Vigyan Kendra Pulwama field demonstration' && cleanTitle
-              ? cleanTitle
-              : prev.alt,
+          alt: !prev.alt.trim() && cleanTitle ? cleanTitle : prev.alt,
         }));
       } else {
         setEventForm((prev) => ({ ...prev, image: uploadedUrl }));
       }
-      showSuccess(`Photo "${file.name}" uploaded. Click ${kind === 'hero' ? 'Add / Update Hero Slide' : 'Publish / Save Event'} to make it live.`);
+      showSuccess(
+        `Photo "${file.name}" attached and ready for cloud sync. Click ${
+          kind === 'hero' ? 'Update Hero Slide / Add Hero Slide' : 'Publish / Save Event'
+        } (or Update Changes on Website) to make it live.`
+      );
     } catch (err) {
-      showError(err, 'Failed to upload photo.');
+      showError(err, 'Failed to process photo.');
     } finally {
       setBusyAction(null);
     }
@@ -454,12 +489,13 @@ export const AdminPanel: React.FC = () => {
   const resetSlideForm = () => {
     setEditingSlideId(null);
     setSlideForm({
-      kicker: 'SKUAST-KASHMIR · ICAR · PULWAMA VALLEY',
+      kicker: '',
       titleLine1: '',
       titleLine2: '',
       description: '',
-      image: KVK_ASSETS.saffronKarewa,
-      alt: 'Krishi Vigyan Kendra Pulwama field demonstration',
+      image: '',
+      alt: '',
+      imageFit: 'auto',
       sortOrder: heroSlides.length + 1,
     });
   };
@@ -467,12 +503,13 @@ export const AdminPanel: React.FC = () => {
   const startEditSlide = (slide: HeroSlideItem) => {
     setEditingSlideId(slide.id);
     setSlideForm({
-      kicker: slide.kicker,
-      titleLine1: slide.titleLine1,
-      titleLine2: slide.titleLine2,
-      description: slide.description,
+      kicker: slide.kicker || '',
+      titleLine1: slide.titleLine1 || '',
+      titleLine2: slide.titleLine2 || '',
+      description: slide.description || '',
       image: slide.image,
-      alt: slide.alt,
+      alt: slide.alt || '',
+      imageFit: slide.imageFit ?? 'auto',
       sortOrder: slide.sortOrder,
     });
   };
@@ -835,7 +872,7 @@ export const AdminPanel: React.FC = () => {
       {!hasCustomFirestoreData && (
         <div className="bg-amber-50 border border-amber-300 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-amber-950">
           <div>
-            <strong>Cloud database not initialized yet:</strong> Currently displaying built-in starter content. Click <strong>Initialize Cloud Content</strong> to save the starter pages, slides, events, notices, and seed stock into Firestore so you can edit or delete any item individually.
+            <strong>Cloud database not initialized yet:</strong> Currently displaying built-in starter content. Click <strong>Initialize Cloud Content</strong> to save pages, events, notices, and seed stock into Firestore so you can edit or delete any item individually.
           </div>
           <button
             type="button"
@@ -1273,27 +1310,44 @@ export const AdminPanel: React.FC = () => {
                 </label>
 
                 <select
-                  value={PRESET_PHOTOS.some((p) => p.url === eventForm.image) ? eventForm.image : ''}
+                  value={dynamicPhotoPresets.some((p) => p.url === eventForm.image) ? eventForm.image : ''}
                   onChange={(e) => {
                     if (e.target.value) setEventForm({ ...eventForm, image: e.target.value });
                   }}
                   className="w-full px-3 py-2 border border-stone-300 rounded-lg bg-white"
                 >
-                  <option value="">-- Or Choose KVK Photo Preset --</option>
-                  {PRESET_PHOTOS.map((p) => (
+                  <option value="">
+                    {dynamicPhotoPresets.length > 0
+                      ? '-- Or Reuse Uploaded Photo --'
+                      : '-- No Uploaded Photos Yet (Upload Above) --'}
+                  </option>
+                  {dynamicPhotoPresets.map((p) => (
                     <option key={p.url} value={p.url}>
                       {p.label}
                     </option>
                   ))}
                 </select>
-                <input
-                  type="text"
-                  maxLength={500}
-                  placeholder="Or paste public photo URL (https://...)"
-                  value={eventForm.image}
-                  onChange={(e) => setEventForm({ ...eventForm, image: e.target.value })}
-                  className="w-full px-3 py-2 border border-stone-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-[#255234]"
-                />
+                {eventForm.image.startsWith('data:image/') ? (
+                  <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900">
+                    <span className="font-semibold">Uploaded photo attached (cloud-synced)</span>
+                    <button
+                      type="button"
+                      onClick={() => setEventForm({ ...eventForm, image: '' })}
+                      className="text-[11px] font-bold text-red-700 hover:underline"
+                    >
+                      Clear Photo
+                    </button>
+                  </div>
+                ) : (
+                  <input
+                    type="text"
+                    maxLength={500}
+                    placeholder="Or paste public photo URL (https://...)"
+                    value={eventForm.image}
+                    onChange={(e) => setEventForm({ ...eventForm, image: e.target.value })}
+                    className="w-full px-3 py-2 border border-stone-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-[#255234]"
+                  />
+                )}
                 {eventForm.image && (
                   <div className="aspect-16/9 rounded-lg overflow-hidden border border-stone-200 bg-stone-100">
                     <img
@@ -1436,12 +1490,13 @@ export const AdminPanel: React.FC = () => {
             </div>
 
             <div>
-              <label className="block font-bold text-stone-700 mb-1">Kicker Line *</label>
+              <label className="block font-bold text-stone-700 mb-1">
+                Kicker Line <span className="font-normal text-stone-500">(Optional)</span>
+              </label>
               <input
                 type="text"
-                required
-                minLength={2}
                 maxLength={140}
+                placeholder="Leave blank if your banner image already has text"
                 value={slideForm.kicker}
                 onChange={(e) => setSlideForm({ ...slideForm, kicker: e.target.value })}
                 className="w-full px-3 py-2 border border-stone-300 rounded-lg"
@@ -1450,24 +1505,26 @@ export const AdminPanel: React.FC = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block font-bold text-stone-700 mb-1">Title Line 1 (White) *</label>
+                <label className="block font-bold text-stone-700 mb-1">
+                  Title Line 1 (White) <span className="font-normal text-stone-500">(Optional)</span>
+                </label>
                 <input
                   type="text"
-                  required
-                  minLength={2}
                   maxLength={100}
+                  placeholder="Optional headline"
                   value={slideForm.titleLine1}
                   onChange={(e) => setSlideForm({ ...slideForm, titleLine1: e.target.value })}
                   className="w-full px-3 py-2 border border-stone-300 rounded-lg"
                 />
               </div>
               <div>
-                <label className="block font-bold text-stone-700 mb-1">Title Line 2 (Gold) *</label>
+                <label className="block font-bold text-stone-700 mb-1">
+                  Title Line 2 (Gold) <span className="font-normal text-stone-500">(Optional)</span>
+                </label>
                 <input
                   type="text"
-                  required
-                  minLength={1}
                   maxLength={100}
+                  placeholder="Optional sub-headline"
                   value={slideForm.titleLine2}
                   onChange={(e) => setSlideForm({ ...slideForm, titleLine2: e.target.value })}
                   className="w-full px-3 py-2 border border-stone-300 rounded-lg"
@@ -1476,12 +1533,13 @@ export const AdminPanel: React.FC = () => {
             </div>
 
             <div>
-              <label className="block font-bold text-stone-700 mb-1">Description *</label>
+              <label className="block font-bold text-stone-700 mb-1">
+                Description <span className="font-normal text-stone-500">(Optional)</span>
+              </label>
               <textarea
-                rows={3}
-                required
-                minLength={5}
+                rows={2}
                 maxLength={400}
+                placeholder="Optional short caption (leave blank for clean image-only banner)"
                 value={slideForm.description}
                 onChange={(e) => setSlideForm({ ...slideForm, description: e.target.value })}
                 className="w-full px-3 py-2 border border-stone-300 rounded-lg"
@@ -1497,7 +1555,7 @@ export const AdminPanel: React.FC = () => {
                 <Upload className="w-4 h-4 shrink-0" />
                 <span>
                   {busyAction === 'upload-hero'
-                    ? 'Uploading photo...'
+                    ? 'Processing photo...'
                     : 'Upload Hero Photo from Device (JPG, PNG, WebP)'}
                 </span>
                 <input
@@ -1513,14 +1571,18 @@ export const AdminPanel: React.FC = () => {
                 <div className="sm:col-span-2">
                   <label className="block font-semibold text-stone-600 mb-1">Or Photo Preset</label>
                   <select
-                    value={PRESET_PHOTOS.some((p) => p.url === slideForm.image) ? slideForm.image : ''}
+                    value={dynamicPhotoPresets.some((p) => p.url === slideForm.image) ? slideForm.image : ''}
                     onChange={(e) => {
                       if (e.target.value) setSlideForm({ ...slideForm, image: e.target.value });
                     }}
                     className="w-full px-3 py-2 border border-stone-300 rounded-lg bg-white"
                   >
-                    <option value="">-- Choose Photo Preset --</option>
-                    {PRESET_PHOTOS.map((p) => (
+                    <option value="">
+                      {dynamicPhotoPresets.length > 0
+                        ? '-- Reuse Uploaded Photo --'
+                        : '-- No Uploaded Photos Yet (Upload Above) --'}
+                    </option>
+                    {dynamicPhotoPresets.map((p) => (
                       <option key={p.url} value={p.url}>
                         {p.label}
                       </option>
@@ -1542,39 +1604,88 @@ export const AdminPanel: React.FC = () => {
               </div>
 
               <div>
+                <label className="block font-semibold text-stone-600 mb-1">Banner Display Mode</label>
+                <select
+                  value={slideForm.imageFit ?? 'auto'}
+                  onChange={(e) =>
+                    setSlideForm({
+                      ...slideForm,
+                      imageFit: e.target.value as 'auto' | 'cover' | 'contain',
+                    })
+                  }
+                  className="w-full px-3 py-2 border border-stone-300 rounded-lg bg-white"
+                >
+                  <option value="auto">Auto (Full-Screen Width with text, Uncropped Poster if no text)</option>
+                  <option value="cover">Full-Screen Width (Fill Edge-to-Edge)</option>
+                  <option value="contain">Show Full Poster (No Cropping)</option>
+                </select>
+              </div>
+
+              <div>
                 <label className="block font-semibold text-stone-600 mb-1">
                   Banner Image Path / URL *
                 </label>
-                <input
-                  type="text"
-                  required
-                  minLength={5}
-                  maxLength={500}
-                  value={slideForm.image}
-                  onChange={(e) => setSlideForm({ ...slideForm, image: e.target.value })}
-                  className="w-full px-3 py-2 border border-stone-300 rounded-lg"
-                />
+                {slideForm.image.startsWith('data:image/') ? (
+                  <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900">
+                    <span className="font-semibold">
+                      Uploaded photo attached (syncs across live site)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setSlideForm({ ...slideForm, image: '' })}
+                      className="text-[11px] font-bold text-red-700 hover:underline shrink-0"
+                    >
+                      Clear Photo
+                    </button>
+                  </div>
+                ) : (
+                  <input
+                    type="text"
+                    required
+                    minLength={5}
+                    maxLength={800000}
+                    placeholder="Upload a photo above, choose preset, or paste image URL"
+                    value={slideForm.image}
+                    onChange={(e) => setSlideForm({ ...slideForm, image: e.target.value })}
+                    className="w-full px-3 py-2 border border-stone-300 rounded-lg"
+                  />
+                )}
+                {slideForm.image.startsWith('/uploads/') && (
+                  <p className="mt-1 text-[11px] text-amber-700 font-medium">
+                    This uses an older local path. Please click &ldquo;Upload Hero Photo from Device&rdquo; above and save so it syncs permanently to the live site.
+                  </p>
+                )}
               </div>
 
               {slideForm.image && (
-                <div className="aspect-16/9 rounded-lg overflow-hidden border border-stone-200 bg-stone-100">
+                <div className="aspect-16/9 rounded-lg overflow-hidden border border-stone-200 bg-[#142e1d]">
                   <img
                     src={slideForm.image}
                     alt={slideForm.alt || 'Hero slide preview'}
                     referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover"
+                    className={`w-full h-full ${
+                      slideForm.imageFit === 'contain' ||
+                      ((!slideForm.imageFit || slideForm.imageFit === 'auto') &&
+                        !slideForm.kicker.trim() &&
+                        !slideForm.titleLine1.trim() &&
+                        !slideForm.titleLine2.trim() &&
+                        !slideForm.description.trim())
+                        ? 'object-contain'
+                        : 'object-cover object-[center_22%]'
+                    }`}
                   />
                 </div>
               )}
             </div>
 
             <div>
-              <label className="block font-bold text-stone-700 mb-1">Image Alt Description *</label>
+              <label className="block font-bold text-stone-700 mb-1">
+                Image Alt Description <span className="font-normal text-stone-500">(Optional)</span>
+              </label>
               <input
                 type="text"
-                required
-                minLength={2}
                 maxLength={200}
+                placeholder="Optional accessibility description"
                 value={slideForm.alt}
                 onChange={(e) => setSlideForm({ ...slideForm, alt: e.target.value })}
                 className="w-full px-3 py-2 border border-stone-300 rounded-lg"
@@ -1596,7 +1707,13 @@ export const AdminPanel: React.FC = () => {
               Active Homepage Slides ({heroSlides.length})
             </h3>
             <div className="space-y-3">
-              {heroSlides.map((slide) => (
+              {heroSlides.length === 0 ? (
+                <div className="border border-dashed border-stone-300 rounded-lg p-6 text-center text-xs text-stone-600 bg-stone-50">
+                  No homepage hero slides published yet. Upload a banner photo on the left and click{' '}
+                  <strong>Add Hero Slide</strong> to display it on the website.
+                </div>
+              ) : (
+                heroSlides.map((slide) => (
                 <div
                   key={slide.id}
                   className="border border-stone-200 rounded-lg p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
@@ -1604,18 +1721,28 @@ export const AdminPanel: React.FC = () => {
                   <div className="flex items-center gap-3 min-w-0">
                     <img
                       src={slide.image}
-                      alt={slide.alt}
+                      alt={slide.alt || 'Hero slide'}
                       referrerPolicy="no-referrer"
-                      className="w-20 h-14 object-cover rounded border border-stone-200 shrink-0"
+                      className="w-20 h-14 object-cover rounded border border-stone-200 shrink-0 bg-stone-100"
                     />
                     <div className="min-w-0">
                       <div className="text-[11px] font-bold text-[#8c5d22] uppercase">
-                        Order #{slide.sortOrder} · {slide.kicker}
+                        Order #{slide.sortOrder}
+                        {slide.kicker ? ` · ${slide.kicker}` : ' · Image Banner'}
                       </div>
                       <h4 className="text-sm font-bold text-stone-900 truncate">
-                        {slide.titleLine1} {slide.titleLine2}
+                        {slide.titleLine1 || slide.titleLine2
+                          ? `${slide.titleLine1} ${slide.titleLine2}`.trim()
+                          : slide.alt || 'Full Banner Slide (No Text Overlay)'}
                       </h4>
-                      <p className="text-xs text-stone-600 line-clamp-1">{slide.description}</p>
+                      <p className="text-xs text-stone-600 line-clamp-1">
+                        {slide.description || 'Clean image banner without text overlay'}
+                      </p>
+                      {slide.image.startsWith('/uploads/') && (
+                        <p className="text-[11px] text-amber-700 font-semibold mt-0.5">
+                          Edit &amp; re-upload photo so it displays on the live site
+                        </p>
+                      )}
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
@@ -1654,7 +1781,8 @@ export const AdminPanel: React.FC = () => {
                     )}
                   </div>
                 </div>
-              ))}
+                ))
+              )}
             </div>
           </div>
         </div>

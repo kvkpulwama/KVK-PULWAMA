@@ -35,8 +35,53 @@
   animation-play-state: paused;
 }
 
+@keyframes hero-kenburns {
+  0% {
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes fade-up-soft {
+  0% {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes slide-progress {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+.animate-hero-kenburns {
+  animation: hero-kenburns 8s ease-out forwards;
+}
+
+.animate-fade-up-soft {
+  animation: fade-up-soft 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-slide-progress {
+  transform-origin: left center;
+  animation: slide-progress 6.5s linear forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .animate-kvk-ticker {
+  .animate-kvk-ticker,
+  .animate-hero-kenburns,
+  .animate-fade-up-soft,
+  .animate-slide-progress {
     animation: none;
   }
 }

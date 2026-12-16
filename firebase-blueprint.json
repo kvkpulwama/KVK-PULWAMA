@@ -130,33 +130,37 @@
       "properties": {
         "kicker": {
           "type": "string",
-          "minLength": 2,
+          "minLength": 0,
           "maxLength": 140
         },
         "titleLine1": {
           "type": "string",
-          "minLength": 2,
+          "minLength": 0,
           "maxLength": 100
         },
         "titleLine2": {
           "type": "string",
-          "minLength": 1,
+          "minLength": 0,
           "maxLength": 100
         },
         "description": {
           "type": "string",
-          "minLength": 5,
+          "minLength": 0,
           "maxLength": 400
         },
         "image": {
           "type": "string",
           "minLength": 5,
-          "maxLength": 500
+          "maxLength": 800000
         },
         "alt": {
           "type": "string",
-          "minLength": 2,
+          "minLength": 0,
           "maxLength": 200
+        },
+        "imageFit": {
+          "type": "string",
+          "enum": ["auto", "cover", "contain"]
         },
         "sortOrder": {
           "type": "number"
@@ -226,7 +230,7 @@
         "image": {
           "type": "string",
           "minLength": 0,
-          "maxLength": 500
+          "maxLength": 800000
         },
         "customGraphic": {
           "type": "string",

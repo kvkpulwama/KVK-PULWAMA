@@ -84,14 +84,15 @@ service cloud.firestore {
       ]) &&
       data.keys().hasOnly([
         'kicker', 'titleLine1', 'titleLine2', 'description',
-        'image', 'alt', 'sortOrder', 'authorId', 'createdAt', 'updatedAt'
+        'image', 'alt', 'imageFit', 'sortOrder', 'authorId', 'createdAt', 'updatedAt'
       ]) &&
-      data.kicker is string && data.kicker.size() >= 2 && data.kicker.size() <= 140 &&
-      data.titleLine1 is string && data.titleLine1.size() >= 2 && data.titleLine1.size() <= 100 &&
-      data.titleLine2 is string && data.titleLine2.size() >= 1 && data.titleLine2.size() <= 100 &&
-      data.description is string && data.description.size() >= 5 && data.description.size() <= 400 &&
-      data.image is string && data.image.size() >= 5 && data.image.size() <= 500 &&
-      data.alt is string && data.alt.size() >= 2 && data.alt.size() <= 200 &&
+      data.kicker is string && data.kicker.size() <= 140 &&
+      data.titleLine1 is string && data.titleLine1.size() <= 100 &&
+      data.titleLine2 is string && data.titleLine2.size() <= 100 &&
+      data.description is string && data.description.size() <= 400 &&
+      data.image is string && data.image.size() >= 5 && data.image.size() <= 800000 &&
+      data.alt is string && data.alt.size() <= 200 &&
+      (!('imageFit' in data) || data.imageFit in ['auto', 'cover', 'contain']) &&
       data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 1000 &&
       data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
       data.createdAt is timestamp &&
@@ -113,7 +114,7 @@ service cloud.firestore {
       data.fullReport is string && data.fullReport.size() >= 10 && data.fullReport.size() <= 2500 &&
       data.venue is string && data.venue.size() >= 2 && data.venue.size() <= 200 &&
       data.collaborators is string && data.collaborators.size() >= 2 && data.collaborators.size() <= 250 &&
-      (!('image' in data) || (data.image is string && data.image.size() <= 500)) &&
+      (!('image' in data) || (data.image is string && data.image.size() <= 800000)) &&
       data.customGraphic in ['none', 'viksit-krishi'] &&
       data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
       data.createdAt is timestamp &&
@@ -196,7 +197,7 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'kicker', 'titleLine1', 'titleLine2', 'description',
-          'image', 'alt', 'sortOrder', 'updatedAt'
+          'image', 'alt', 'imageFit', 'sortOrder', 'updatedAt'
         ]);
       allow delete: if isValidId(slideId) && isAdmin();
     }
