@@ -156,7 +156,7 @@ service cloud.firestore {
       ]) &&
       data.keys().hasOnly([
         'title', 'date', 'summary', 'fullReport', 'venue',
-        'collaborators', 'image', 'customGraphic', 'authorId', 'createdAt', 'updatedAt'
+        'collaborators', 'image', 'customGraphic', 'sortOrder', 'authorId', 'createdAt', 'updatedAt'
       ]) &&
       data.title is string && data.title.size() >= 3 && data.title.size() <= 180 &&
       data.date is string && data.date.size() >= 2 && data.date.size() <= 80 &&
@@ -166,6 +166,7 @@ service cloud.firestore {
       data.collaborators is string && data.collaborators.size() >= 2 && data.collaborators.size() <= 250 &&
       (!('image' in data) || (data.image is string && data.image.size() <= 800000)) &&
       data.customGraphic in ['none', 'viksit-krishi'] &&
+      (!('sortOrder' in data) || (data.sortOrder is number && data.sortOrder >= 1 && data.sortOrder <= 1000)) &&
       data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
       data.createdAt is timestamp &&
       data.updatedAt is timestamp && data.updatedAt == request.time;
@@ -579,7 +580,7 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'title', 'date', 'summary', 'fullReport', 'venue',
-          'collaborators', 'image', 'customGraphic', 'updatedAt'
+          'collaborators', 'image', 'customGraphic', 'sortOrder', 'updatedAt'
         ]);
       allow delete: if isValidId(eventId) && isAdmin();
     }

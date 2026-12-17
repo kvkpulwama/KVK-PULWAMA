@@ -1261,20 +1261,29 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
       if (!eventsSnap.empty) {
         anyCustom = true;
-        setMajorEvents(
-          eventsSnap.docs.map((docSnap) => ({
-            id: docSnap.id,
-            title: docSnap.data().title,
-            date: docSnap.data().date,
-            summary: docSnap.data().summary,
-            fullReport: docSnap.data().fullReport,
-            venue: docSnap.data().venue,
-            collaborators: docSnap.data().collaborators,
-            image: resolveKvkAssetUrl(docSnap.data().image || ''),
-            customGraphic:
-              docSnap.data().customGraphic === 'viksit-krishi' ? 'viksit-krishi' : undefined,
-          }))
+        const mappedEvents = eventsSnap.docs.map((docSnap, idx) => {
+          const d = docSnap.data();
+          return {
+            item: {
+              id: docSnap.id,
+              title: d.title,
+              date: d.date,
+              summary: d.summary,
+              fullReport: d.fullReport,
+              venue: d.venue,
+              collaborators: d.collaborators,
+              image: resolveKvkAssetUrl(d.image || ''),
+              customGraphic:
+                d.customGraphic === 'viksit-krishi' ? ('viksit-krishi' as const) : undefined,
+              sortOrder: typeof d.sortOrder === 'number' ? d.sortOrder : undefined,
+            },
+            idx,
+          };
+        });
+        mappedEvents.sort(
+          (a, b) => (a.item.sortOrder ?? 10000 + a.idx) - (b.item.sortOrder ?? 10000 + b.idx)
         );
+        setMajorEvents(mappedEvents.map((e) => e.item));
       }
 
       if (!noticesSnap.empty) {
@@ -1606,20 +1615,29 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         (snap) => {
           if (!snap.empty) {
             setHasCustomFirestoreData(true);
-            setMajorEvents(
-              snap.docs.map((docSnap) => ({
-                id: docSnap.id,
-                title: docSnap.data().title,
-                date: docSnap.data().date,
-                summary: docSnap.data().summary,
-                fullReport: docSnap.data().fullReport,
-                venue: docSnap.data().venue,
-                collaborators: docSnap.data().collaborators,
-                image: resolveKvkAssetUrl(docSnap.data().image || ''),
-                customGraphic:
-                  docSnap.data().customGraphic === 'viksit-krishi' ? 'viksit-krishi' : undefined,
-              }))
+            const mappedEvents = snap.docs.map((docSnap, idx) => {
+              const d = docSnap.data();
+              return {
+                item: {
+                  id: docSnap.id,
+                  title: d.title,
+                  date: d.date,
+                  summary: d.summary,
+                  fullReport: d.fullReport,
+                  venue: d.venue,
+                  collaborators: d.collaborators,
+                  image: resolveKvkAssetUrl(d.image || ''),
+                  customGraphic:
+                    d.customGraphic === 'viksit-krishi' ? ('viksit-krishi' as const) : undefined,
+                  sortOrder: typeof d.sortOrder === 'number' ? d.sortOrder : undefined,
+                },
+                idx,
+              };
+            });
+            mappedEvents.sort(
+              (a, b) => (a.item.sortOrder ?? 10000 + a.idx) - (b.item.sortOrder ?? 10000 + b.idx)
             );
+            setMajorEvents(mappedEvents.map((e) => e.item));
           } else if (hasConfigInDbRef.current) {
             setMajorEvents([]);
           }
@@ -2029,7 +2047,7 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
 
     if (eventsSnap.empty) {
-      MAJOR_EVENTS.forEach((evt) => {
+      MAJOR_EVENTS.forEach((evt, idx) => {
         batch.set(doc(db, 'events', evt.id), {
           title: evt.title.slice(0, 180),
           date: evt.date.slice(0, 80),
@@ -2039,6 +2057,7 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           collaborators: evt.collaborators.slice(0, 250),
           image: (evt.image || '').slice(0, 800000),
           customGraphic: evt.customGraphic === 'viksit-krishi' ? 'viksit-krishi' : 'none',
+          sortOrder: evt.sortOrder ?? idx + 1,
           authorId: uid,
           createdAt: now,
           updatedAt: now,
@@ -2463,6 +2482,10 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     try {
       await ensureCmsInitialized(uid);
       const existingSnap = await getDoc(doc(db, 'events', docId));
+      const normalizedSortOrder = Math.min(
+        1000,
+        Math.max(1, Math.round(Number(evt.sortOrder) || 1))
+      );
       const payload = {
         title: evt.title.trim().slice(0, 180),
         date: evt.date.trim().slice(0, 80),
@@ -2472,6 +2495,7 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         collaborators: evt.collaborators.trim().slice(0, 250),
         image: (evt.image || '').trim().slice(0, 800000),
         customGraphic: evt.customGraphic === 'viksit-krishi' ? 'viksit-krishi' : 'none',
+        sortOrder: normalizedSortOrder,
         authorId: existingSnap.exists() ? existingSnap.data().authorId : uid,
         createdAt: existingSnap.exists() ? existingSnap.data().createdAt : serverTimestamp(),
         updatedAt: serverTimestamp(),

@@ -8,6 +8,10 @@ export const MajorEventsSection: React.FC = () => {
   const { majorEvents, siteConfig } = useKvkCms();
   const [selectedEvent, setSelectedEvent] = useState<MajorEventItem | null>(null);
 
+  const orderedEvents = [...majorEvents].sort(
+    (a, b) => (a.sortOrder ?? 999999) - (b.sortOrder ?? 999999)
+  );
+
   return (
     <section
       id="major-events"
@@ -24,7 +28,7 @@ export const MajorEventsSection: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {majorEvents.map((evt) => (
+          {orderedEvents.map((evt) => (
             <article
               key={evt.id}
               onClick={() => setSelectedEvent(evt)}

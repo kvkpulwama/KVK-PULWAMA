@@ -139,6 +139,7 @@
         "collaborators": { "type": "string", "minLength": 2, "maxLength": 250 },
         "image": { "type": "string", "minLength": 0, "maxLength": 800000 },
         "customGraphic": { "type": "string", "enum": ["none", "viksit-krishi"] },
+        "sortOrder": { "type": "integer", "description": "Display order number controlling event sequence (1 appears first)." },
         "authorId": { "type": "string", "minLength": 1, "maxLength": 128 },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }

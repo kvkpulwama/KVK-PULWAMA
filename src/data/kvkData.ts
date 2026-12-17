@@ -34,6 +34,7 @@ export interface MajorEventItem {
   collaborators: string;
   image?: string;
   customGraphic?: 'viksit-krishi';
+  sortOrder?: number;
 }
 
 export const KVK_INFO = {
@@ -85,6 +86,7 @@ export const MAJOR_EVENTS: MajorEventItem[] = [
     venue: 'KVK Seminar Hall, Malangpora, Pulwama',
     collaborators: 'SKUAST-Kashmir, ICAR-ATARI Zone-I, Line Departments of District Pulwama',
     image: KVK_ASSETS.eventsSeminar,
+    sortOrder: 1,
   },
   {
     id: 'evt-vksa',
@@ -97,6 +99,7 @@ export const MAJOR_EVENTS: MajorEventItem[] = [
     venue: 'Blocks Pampore, Pulwama, Kakapora, Tral & Awantipora',
     collaborators: 'KVK Pulwama & Agriculture Production Department, J&K',
     customGraphic: 'viksit-krishi',
+    sortOrder: 2,
   },
   {
     id: 'evt-poplar',
@@ -109,6 +112,7 @@ export const MAJOR_EVENTS: MajorEventItem[] = [
     venue: 'KVK Instructional Campus, Malangpora',
     collaborators: 'KVK Pulwama (SKUAST-K) & Department of Social Forestry JKUT',
     image: KVK_ASSETS.fieldDayFarmers,
+    sortOrder: 3,
   },
   {
     id: 'evt-organic',
@@ -121,6 +125,7 @@ export const MAJOR_EVENTS: MajorEventItem[] = [
     venue: 'KVK / ETC Demonstration Farm, Malangpora',
     collaborators: 'Division of Soil Science & Agronomy, KVK Pulwama',
     image: KVK_ASSETS.saffronKarewa,
+    sortOrder: 4,
   },
   {
     id: 'evt-plantation',
@@ -133,6 +138,7 @@ export const MAJOR_EVENTS: MajorEventItem[] = [
     venue: 'KVK Campus, Malangpora, Pulwama',
     collaborators: 'KVK Pulwama & Extension Training Centre',
     image: KVK_ASSETS.orchardDiagnostic,
+    sortOrder: 5,
   },
   {
     id: 'evt-veterinary',
@@ -145,6 +151,7 @@ export const MAJOR_EVENTS: MajorEventItem[] = [
     venue: 'Conference Hall, KVK Malangpora',
     collaborators: 'Animal Science Division, KVK Pulwama & Sheep/Animal Husbandry Deptt.',
     image: KVK_ASSETS.eventsSeminar,
+    sortOrder: 6,
   },
 ];
 
