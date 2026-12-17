@@ -2,18 +2,46 @@
 
 @layer base {
   body {
-    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-    background-color: #f8f4eb;
-    color: #1c1917;
+    font-family: 'Poppins', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    background-color: #f8fafc;
+    color: #334155;
   }
 
   .font-display {
-    font-family: 'Cinzel', Georgia, serif;
+    font-family: 'Poppins', 'Plus Jakarta Sans', system-ui, sans-serif;
+    letter-spacing: -0.02em;
   }
+}
+
+.section-title {
+  background: linear-gradient(90deg, #059669, #0284c7);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.glass-card {
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 10px 30px -12px rgba(15, 23, 42, 0.09);
+  border-radius: 1rem;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #e2e8f0;
+}
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(#059669, #0284c7);
+  border-radius: 9999px;
 }
 
 @keyframes kvk-ticker {
@@ -33,15 +61,6 @@
 
 .animate-kvk-ticker:hover {
   animation-play-state: paused;
-}
-
-@keyframes hero-kenburns {
-  0% {
-    transform: scale(1.06);
-  }
-  100% {
-    transform: scale(1);
-  }
 }
 
 @keyframes fade-up-soft {
@@ -64,12 +83,8 @@
   }
 }
 
-.animate-hero-kenburns {
-  animation: hero-kenburns 8s ease-out forwards;
-}
-
 .animate-fade-up-soft {
-  animation: fade-up-soft 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: fade-up-soft 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .animate-slide-progress {
@@ -79,7 +94,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .animate-kvk-ticker,
-  .animate-hero-kenburns,
   .animate-fade-up-soft,
   .animate-slide-progress {
     animation: none;

@@ -564,25 +564,25 @@ export const FertilizerCalculator: React.FC = () => {
   return (
     <div className="p-4 sm:p-6 space-y-6">
       {/* Top Calibration Strip */}
-      <div className="bg-[#f8f4eb] border border-[#e5decb] rounded-lg p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div className="bg-gradient-to-r from-emerald-50/90 to-sky-50/90 border border-slate-200/80 rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="space-y-0.5">
-          <div className="text-xs font-bold text-[#255234] flex items-center gap-1.5">
-            <Calculator className="w-4 h-4 text-[#8c5d22] shrink-0" />
+          <div className="text-xs font-bold text-emerald-700 flex items-center gap-1.5">
+            <Calculator className="w-4 h-4 text-sky-600 shrink-0" />
             <span>Soil Health Card NPK Dosage Calibration (SKUAST-Kashmir &amp; ICAR STCR)</span>
           </div>
-          <p className="text-xs text-stone-600">
+          <p className="text-xs text-slate-600">
             Enter your soil laboratory NPK values (kg/ha), Organic Carbon (%), and pH to compute crop-specific commercial fertilizer bags.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-          <span className="text-[11px] font-semibold text-stone-500 mr-1">Pulwama Presets:</span>
+          <span className="text-[11px] font-semibold text-slate-500 mr-1">Pulwama Presets:</span>
           {PULWAMA_SOIL_PRESETS.map((preset) => (
             <button
               key={preset.id}
               type="button"
               onClick={() => applyPreset(preset)}
-              className="px-2.5 py-1 rounded bg-white border border-stone-300 hover:border-[#255234] hover:text-[#255234] text-[11px] font-semibold text-stone-700 transition-colors whitespace-nowrap shrink-0"
+              className="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:border-emerald-500 hover:text-emerald-700 text-[11px] font-semibold text-slate-700 transition-colors whitespace-nowrap shrink-0"
             >
               {preset.tehsil}
             </button>
@@ -590,7 +590,7 @@ export const FertilizerCalculator: React.FC = () => {
           <button
             type="button"
             onClick={resetDefaults}
-            className="px-2.5 py-1 rounded bg-stone-200 hover:bg-stone-300 text-stone-800 text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+            className="px-2.5 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0"
           >
             <RotateCcw className="w-3 h-3" />
             <span>Reset</span>
@@ -601,7 +601,7 @@ export const FertilizerCalculator: React.FC = () => {
       {/* Main Split Console: Left Soil + Crop Inputs, Right Precision Prescription */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Control Column */}
-        <div className="lg:col-span-5 bg-stone-50 border border-stone-200 rounded-xl p-4 sm:p-5 space-y-5">
+        <div className="lg:col-span-5 bg-slate-50/80 border border-slate-200/80 rounded-2xl p-4 sm:p-5 space-y-5">
           <div className="space-y-3">
             <h4 className="text-xs font-bold uppercase tracking-wider text-stone-700 border-b border-stone-200 pb-2">
               01. Crop &amp; Field Area
@@ -824,10 +824,10 @@ export const FertilizerCalculator: React.FC = () => {
                   key={src.id}
                   type="button"
                   onClick={() => setPSource(src.id)}
-                  className={`py-2 px-2 rounded-lg text-xs font-bold border transition-colors whitespace-nowrap shrink-0 ${
+                  className={`py-2 px-2 rounded-xl text-xs font-semibold border transition-all whitespace-nowrap shrink-0 ${
                     pSource === src.id
-                      ? 'bg-[#255234] text-[#e6b355] border-[#255234]'
-                      : 'bg-white text-stone-700 border-stone-300 hover:bg-stone-100'
+                      ? 'bg-gradient-to-r from-emerald-600 to-sky-600 text-white border-transparent shadow-xs'
+                      : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
                   }`}
                 >
                   {src.label}
@@ -840,21 +840,21 @@ export const FertilizerCalculator: React.FC = () => {
         {/* Right Output & Precision Prescription Stage */}
         <div className="lg:col-span-7 space-y-5">
           {/* Header & Total Nutrient Output */}
-          <div className="bg-white border border-stone-200 rounded-xl p-5 space-y-4">
-            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-stone-200 pb-3.5">
+          <div className="bg-white/90 border border-slate-200/80 rounded-2xl p-5 space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200/80 pb-3.5">
               <div>
-                <div className="text-xs font-semibold text-[#8c5d22]">
+                <div className="text-xs font-semibold text-emerald-600">
                   Soil-Test Calibrated Recommendation · {areaInHa.toFixed(2)} ha ({landArea} {unit})
                 </div>
-                <h4 className="text-base sm:text-lg font-bold text-stone-900 mt-0.5">
+                <h4 className="text-base sm:text-lg font-bold text-slate-900 mt-0.5">
                   {selectedCrop.name}
                 </h4>
               </div>
               <div className="text-right">
-                <div className="text-[11px] font-semibold text-stone-500 uppercase tracking-wider">
+                <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
                   Adjusted Net NPK Dose
                 </div>
-                <div className="text-base font-mono font-bold tabular-nums text-[#255234]">
+                <div className="text-base font-mono font-bold tabular-nums text-emerald-700">
                   {calc.totalN.toFixed(1)} : {calc.totalP.toFixed(1)} : {calc.totalK.toFixed(1)} kg
                 </div>
               </div>

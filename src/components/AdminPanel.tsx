@@ -22,6 +22,15 @@ import {
   Globe,
   LayoutGrid,
   Video,
+  Home,
+  BookOpen,
+  Award,
+  Activity,
+  FlaskConical,
+  Table2,
+  Tractor,
+  CloudSun,
+  MapPin,
 } from 'lucide-react';
 import {
   useKvkCms,
@@ -31,8 +40,44 @@ import {
 } from '../context/KvkCmsContext';
 import { MajorEventItem } from '../data/kvkData';
 import { NoticeItem, SeedStockItem } from '../types/kvk';
+import {
+  AdminAboutPageEditor,
+  AdminLeadershipPageEditor,
+} from './admin/AdminAboutAndLeadershipEditors';
+import {
+  AdminActivitiesPageEditor,
+  AdminOftPageEditor,
+  AdminFldPageEditor,
+} from './admin/AdminActivitiesOftFldEditors';
+import {
+  AdminCustomHiringPageEditor,
+  AdminTeamPageEditor,
+  AdminPublicationsPageEditor,
+} from './admin/AdminHiringTeamPubsEditors';
+import {
+  AdminGalleryPageEditor,
+  AdminWeatherPageEditor,
+  AdminContactPageEditor,
+} from './admin/AdminGalleryWeatherContactEditors';
 
-type AdminTab = 'pages' | 'front-cards' | 'slides' | 'events' | 'notices' | 'seeds' | 'admins';
+type AdminPageTab =
+  | 'home'
+  | 'about'
+  | 'leadership'
+  | 'activities'
+  | 'oft'
+  | 'fld'
+  | 'events'
+  | 'custom-hiring'
+  | 'team'
+  | 'publications'
+  | 'gallery'
+  | 'weather'
+  | 'contact'
+  | 'admins';
+
+type HomeSubTab = 'overview' | 'slides' | 'front-cards' | 'notices';
+type HiringSubTab = 'machinery' | 'seeds';
 
 export const AdminPanel: React.FC = () => {
   const {
@@ -47,6 +92,11 @@ export const AdminPanel: React.FC = () => {
     majorEvents,
     notices,
     seedStock,
+    leaders,
+    thrustAreas,
+    successStories,
+    staffMembers,
+    galleryItems,
     admins,
     signInAdminWithGoogle,
     signOutAdmin,
@@ -69,7 +119,9 @@ export const AdminPanel: React.FC = () => {
     removeAdminUser,
   } = useKvkCms();
 
-  const [activeSubTab, setActiveSubTab] = useState<AdminTab>('pages');
+  const [activeSubTab, setActiveSubTab] = useState<AdminPageTab>('home');
+  const [homeSubTab, setHomeSubTab] = useState<HomeSubTab>('overview');
+  const [hiringSubTab, setHiringSubTab] = useState<HiringSubTab>('machinery');
   const [statusMsg, setStatusMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -152,39 +204,44 @@ export const AdminPanel: React.FC = () => {
       );
     };
 
-    if (isDynamicUpdatedPhoto(siteConfig.headImage) && !seen.has(siteConfig.headImage)) {
-      seen.add(siteConfig.headImage);
-      list.push({ label: 'HoD Photo · Head KVK Pulwama', url: siteConfig.headImage });
-    }
+    const pushPhoto = (label: string, url: string | undefined) => {
+      if (url && isDynamicUpdatedPhoto(url) && !seen.has(url)) {
+        seen.add(url);
+        list.push({ label, url });
+      }
+    };
+
+    pushPhoto('HoD Photo · Head KVK Pulwama', siteConfig.headImage);
 
     heroSlides.forEach((s) => {
-      if (isDynamicUpdatedPhoto(s.image) && !seen.has(s.image)) {
-        seen.add(s.image);
-        const name =
-          `${s.titleLine1 || ''} ${s.titleLine2 || ''}`.trim() ||
-          s.alt ||
-          s.kicker ||
-          `Hero Slide #${s.sortOrder}`;
-        list.push({ label: `Hero #${s.sortOrder} · ${name.slice(0, 48)}`, url: s.image });
-      }
+      const name =
+        `${s.titleLine1 || ''} ${s.titleLine2 || ''}`.trim() ||
+        s.alt ||
+        s.kicker ||
+        `Hero Slide #${s.sortOrder}`;
+      pushPhoto(`Hero #${s.sortOrder} · ${name.slice(0, 44)}`, s.image);
     });
 
-    frontCards.forEach((c) => {
-      if (isDynamicUpdatedPhoto(c.image) && !seen.has(c.image)) {
-        seen.add(c.image);
-        list.push({ label: `Front Card · ${c.title.slice(0, 48)}`, url: c.image });
-      }
-    });
-
-    majorEvents.forEach((evt) => {
-      if (isDynamicUpdatedPhoto(evt.image) && evt.image && !seen.has(evt.image)) {
-        seen.add(evt.image);
-        list.push({ label: `Event · ${evt.title.slice(0, 48)}`, url: evt.image });
-      }
-    });
+    frontCards.forEach((c) => pushPhoto(`Front Card · ${c.title.slice(0, 44)}`, c.image));
+    majorEvents.forEach((evt) => pushPhoto(`Event · ${evt.title.slice(0, 44)}`, evt.image));
+    leaders.forEach((l) => pushPhoto(`Leader · ${l.name.slice(0, 44)}`, l.photo));
+    thrustAreas.forEach((t) => pushPhoto(`Thrust Area · ${t.title.slice(0, 44)}`, t.image));
+    successStories.forEach((s) => pushPhoto(`Success Story · ${s.farmerName.slice(0, 44)}`, s.image));
+    staffMembers.forEach((s) => pushPhoto(`Team · ${s.name.slice(0, 44)}`, s.photoUrl));
+    galleryItems.forEach((g) => pushPhoto(`Gallery · ${g.title.slice(0, 44)}`, g.url));
 
     return list;
-  }, [siteConfig.headImage, heroSlides, frontCards, majorEvents]);
+  }, [
+    siteConfig.headImage,
+    heroSlides,
+    frontCards,
+    majorEvents,
+    leaders,
+    thrustAreas,
+    successStories,
+    staffMembers,
+    galleryItems,
+  ]);
 
   // Notice form state
   const [editingNoticeId, setEditingNoticeId] = useState<string | null>(null);
@@ -258,7 +315,8 @@ export const AdminPanel: React.FC = () => {
 
   const hasUnsavedConfig = JSON.stringify(configForm) !== JSON.stringify(siteConfig);
   const hasUnsavedActiveItem =
-    (activeSubTab === 'front-cards' &&
+    (activeSubTab === 'home' &&
+      homeSubTab === 'front-cards' &&
       Boolean(
         editingFrontCardId ||
           frontCardForm.title.trim() ||
@@ -272,7 +330,8 @@ export const AdminPanel: React.FC = () => {
           eventForm.summary.trim() ||
           eventForm.fullReport.trim()
       )) ||
-    (activeSubTab === 'slides' &&
+    (activeSubTab === 'home' &&
+      homeSubTab === 'slides' &&
       Boolean(
         editingSlideId ||
           slideForm.kicker.trim() ||
@@ -281,8 +340,11 @@ export const AdminPanel: React.FC = () => {
           slideForm.description.trim() ||
           slideForm.image.trim()
       )) ||
-    (activeSubTab === 'notices' && Boolean(editingNoticeId || noticeForm.title.trim())) ||
-    (activeSubTab === 'seeds' &&
+    (activeSubTab === 'home' &&
+      homeSubTab === 'notices' &&
+      Boolean(editingNoticeId || noticeForm.title.trim())) ||
+    (activeSubTab === 'custom-hiring' &&
+      hiringSubTab === 'seeds' &&
       Boolean(editingSeedId || seedForm.crop.trim() || seedForm.variety.trim()));
   const hasPendingChanges = hasUnsavedConfig || hasUnsavedActiveItem;
 
@@ -292,7 +354,7 @@ export const AdminPanel: React.FC = () => {
     setBusyAction('save-config');
     try {
       await saveSiteConfig(configForm);
-      showSuccess('Homepage, Head Message, About text, Contact info, and KPI counters updated live on the website.');
+      showSuccess('Page content & website configuration updated live.');
     } catch (err) {
       showError(err, 'Could not save page settings. Check field lengths.');
     } finally {
@@ -303,25 +365,25 @@ export const AdminPanel: React.FC = () => {
   const handlePublishAllToWebsite = async () => {
     setStatusMsg(null);
 
-    if (activeSubTab === 'pages' && pagesFormRef.current) {
+    if (activeSubTab === 'home' && homeSubTab === 'overview' && pagesFormRef.current) {
       if (!pagesFormRef.current.reportValidity()) return;
     }
 
-    if (activeSubTab === 'front-cards' && hasUnsavedActiveItem && frontCardsFormRef.current) {
+    if (activeSubTab === 'home' && homeSubTab === 'front-cards' && hasUnsavedActiveItem && frontCardsFormRef.current) {
       if (!frontCardsFormRef.current.reportValidity()) return;
     } else if (activeSubTab === 'events' && hasUnsavedActiveItem && eventsFormRef.current) {
       if (!eventsFormRef.current.reportValidity()) return;
-    } else if (activeSubTab === 'slides' && hasUnsavedActiveItem && slidesFormRef.current) {
+    } else if (activeSubTab === 'home' && homeSubTab === 'slides' && hasUnsavedActiveItem && slidesFormRef.current) {
       if (!slidesFormRef.current.reportValidity()) return;
-    } else if (activeSubTab === 'notices' && hasUnsavedActiveItem && noticesFormRef.current) {
+    } else if (activeSubTab === 'home' && homeSubTab === 'notices' && hasUnsavedActiveItem && noticesFormRef.current) {
       if (!noticesFormRef.current.reportValidity()) return;
-    } else if (activeSubTab === 'seeds' && hasUnsavedActiveItem && seedsFormRef.current) {
+    } else if (activeSubTab === 'custom-hiring' && hiringSubTab === 'seeds' && hasUnsavedActiveItem && seedsFormRef.current) {
       if (!seedsFormRef.current.reportValidity()) return;
     }
 
     setBusyAction('publish-website');
     try {
-      if (activeSubTab === 'front-cards' && hasUnsavedActiveItem) {
+      if (activeSubTab === 'home' && homeSubTab === 'front-cards' && hasUnsavedActiveItem) {
         await saveFrontCard({
           id: editingFrontCardId ?? undefined,
           ...frontCardForm,
@@ -340,13 +402,13 @@ export const AdminPanel: React.FC = () => {
           customGraphic: eventForm.customGraphic === 'viksit-krishi' ? 'viksit-krishi' : undefined,
         });
         resetEventForm();
-      } else if (activeSubTab === 'slides' && hasUnsavedActiveItem) {
+      } else if (activeSubTab === 'home' && homeSubTab === 'slides' && hasUnsavedActiveItem) {
         await saveHeroSlide({
           id: editingSlideId ?? undefined,
           ...slideForm,
         });
         resetSlideForm();
-      } else if (activeSubTab === 'notices' && hasUnsavedActiveItem) {
+      } else if (activeSubTab === 'home' && homeSubTab === 'notices' && hasUnsavedActiveItem) {
         await saveNotice({
           id: editingNoticeId ?? undefined,
           title: noticeForm.title,
@@ -354,7 +416,7 @@ export const AdminPanel: React.FC = () => {
           category: noticeForm.category,
         });
         resetNoticeForm();
-      } else if (activeSubTab === 'seeds' && hasUnsavedActiveItem) {
+      } else if (activeSubTab === 'custom-hiring' && hiringSubTab === 'seeds' && hasUnsavedActiveItem) {
         await saveSeedStockItem({
           id: editingSeedId ?? undefined,
           ...seedForm,
@@ -909,14 +971,21 @@ export const AdminPanel: React.FC = () => {
     );
   }
 
-  const subTabs: { id: AdminTab; label: string; icon: React.ReactNode }[] = [
-    { id: 'pages', label: 'Page Text, HoD Video & Stats', icon: <FileText className="w-4 h-4" /> },
-    { id: 'front-cards', label: `Front Page Cards (${frontCards.length})`, icon: <LayoutGrid className="w-4 h-4" /> },
-    { id: 'slides', label: `Hero Slides (${heroSlides.length})`, icon: <ImageIcon className="w-4 h-4" /> },
-    { id: 'events', label: `Major Events (${majorEvents.length})`, icon: <Calendar className="w-4 h-4" /> },
-    { id: 'notices', label: `Notices (${notices.length})`, icon: <Megaphone className="w-4 h-4" /> },
-    { id: 'seeds', label: `Seed Stock (${seedStock.length})`, icon: <Sprout className="w-4 h-4" /> },
-    { id: 'admins', label: 'Admin Access', icon: <Users className="w-4 h-4" /> },
+  const subTabs: { id: AdminPageTab; label: string; icon: React.ReactNode }[] = [
+    { id: 'home', label: 'Home Page', icon: <Home className="w-3.5 h-3.5" /> },
+    { id: 'about', label: 'About Page', icon: <BookOpen className="w-3.5 h-3.5" /> },
+    { id: 'leadership', label: 'Leadership', icon: <Award className="w-3.5 h-3.5" /> },
+    { id: 'activities', label: 'Activities', icon: <Activity className="w-3.5 h-3.5" /> },
+    { id: 'oft', label: 'OFT', icon: <FlaskConical className="w-3.5 h-3.5" /> },
+    { id: 'fld', label: 'FLD', icon: <Table2 className="w-3.5 h-3.5" /> },
+    { id: 'events', label: `Events (${majorEvents.length})`, icon: <Calendar className="w-3.5 h-3.5" /> },
+    { id: 'custom-hiring', label: 'Custom Hiring', icon: <Tractor className="w-3.5 h-3.5" /> },
+    { id: 'team', label: `Team (${staffMembers.length})`, icon: <Users className="w-3.5 h-3.5" /> },
+    { id: 'publications', label: 'Publications', icon: <FileText className="w-3.5 h-3.5" /> },
+    { id: 'gallery', label: `Gallery (${galleryItems.length})`, icon: <ImageIcon className="w-3.5 h-3.5" /> },
+    { id: 'weather', label: 'Weather', icon: <CloudSun className="w-3.5 h-3.5" /> },
+    { id: 'contact', label: 'Contact', icon: <MapPin className="w-3.5 h-3.5" /> },
+    { id: 'admins', label: 'Admin Access', icon: <ShieldCheck className="w-3.5 h-3.5" /> },
   ];
 
   return (
@@ -1043,8 +1112,8 @@ export const AdminPanel: React.FC = () => {
         </div>
       )}
 
-      {/* Navigation Sub-Tabs */}
-      <div className="bg-white border border-stone-200 rounded-xl p-1.5 flex flex-wrap gap-1.5 shadow-xs">
+      {/* Page-by-Page Navigation */}
+      <div className="bg-white border border-stone-200 rounded-xl p-1.5 flex flex-wrap gap-1 shadow-xs">
         {subTabs.map((tab) => {
           const isActive = activeSubTab === tab.id;
           return (
@@ -1055,7 +1124,7 @@ export const AdminPanel: React.FC = () => {
                 setActiveSubTab(tab.id);
                 setConfirmDeleteId(null);
               }}
-              className={`px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 ${
+              className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
                 isActive
                   ? 'bg-[#255234] text-[#e6b355]'
                   : 'text-stone-700 hover:bg-stone-100'
@@ -1068,8 +1137,64 @@ export const AdminPanel: React.FC = () => {
         })}
       </div>
 
-      {/* TAB 1: PAGE TEXT & STATS */}
-      {activeSubTab === 'pages' && (
+      {/* Inner Home Page Sub-Tabs */}
+      {activeSubTab === 'home' && (
+        <div className="bg-white border border-stone-200 rounded-xl p-1.5 flex flex-wrap gap-1.5 shadow-xs">
+          {[
+            { id: 'overview' as const, label: 'Overview, HoD Video & KPIs', icon: <FileText className="w-3.5 h-3.5" /> },
+            { id: 'slides' as const, label: `Hero Slides (${heroSlides.length})`, icon: <ImageIcon className="w-3.5 h-3.5" /> },
+            { id: 'front-cards' as const, label: `Front Page Cards (${frontCards.length})`, icon: <LayoutGrid className="w-3.5 h-3.5" /> },
+            { id: 'notices' as const, label: `Ticker Notices (${notices.length})`, icon: <Megaphone className="w-3.5 h-3.5" /> },
+          ].map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                setHomeSubTab(item.id);
+                setConfirmDeleteId(null);
+              }}
+              className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors ${
+                homeSubTab === item.id
+                  ? 'bg-[#255234] text-[#e6b355]'
+                  : 'text-stone-700 hover:bg-stone-100'
+              }`}
+            >
+              {item.icon}
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Inner Custom Hiring Page Sub-Tabs */}
+      {activeSubTab === 'custom-hiring' && (
+        <div className="bg-white border border-stone-200 rounded-xl p-1.5 flex flex-wrap gap-1.5 shadow-xs">
+          {[
+            { id: 'machinery' as const, label: 'CHC Machinery & Implements', icon: <Tractor className="w-3.5 h-3.5" /> },
+            { id: 'seeds' as const, label: `Seed & Planting Stock (${seedStock.length})`, icon: <Sprout className="w-3.5 h-3.5" /> },
+          ].map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                setHiringSubTab(item.id);
+                setConfirmDeleteId(null);
+              }}
+              className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors ${
+                hiringSubTab === item.id
+                  ? 'bg-[#255234] text-[#e6b355]'
+                  : 'text-stone-700 hover:bg-stone-100'
+              }`}
+            >
+              {item.icon}
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* TAB 1: HOME OVERVIEW, HOD VIDEO & KPIS */}
+      {activeSubTab === 'home' && homeSubTab === 'overview' && (
         <form
           ref={pagesFormRef}
           onSubmit={handleSaveSiteConfig}
@@ -1697,8 +1822,8 @@ export const AdminPanel: React.FC = () => {
         </div>
       )}
 
-      {/* TAB 3: HERO SLIDER MANAGER */}
-      {activeSubTab === 'slides' && (
+      {/* TAB: HERO SLIDER MANAGER */}
+      {activeSubTab === 'home' && homeSubTab === 'slides' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <form
             ref={slidesFormRef}
@@ -2020,7 +2145,7 @@ export const AdminPanel: React.FC = () => {
       )}
 
       {/* TAB: FRONT PAGE MANDATE CARDS */}
-      {activeSubTab === 'front-cards' && (
+      {activeSubTab === 'home' && homeSubTab === 'front-cards' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <form
             ref={frontCardsFormRef}
@@ -2329,8 +2454,8 @@ export const AdminPanel: React.FC = () => {
         </div>
       )}
 
-      {/* TAB 4: NOTICES & CIRCULARS */}
-      {activeSubTab === 'notices' && (
+      {/* TAB: NOTICES & CIRCULARS */}
+      {activeSubTab === 'home' && homeSubTab === 'notices' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <form
             ref={noticesFormRef}
@@ -2471,8 +2596,17 @@ export const AdminPanel: React.FC = () => {
         </div>
       )}
 
-      {/* TAB 5: SEED STOCK MANAGER */}
-      {activeSubTab === 'seeds' && (
+      {/* CUSTOM HIRING: CHC MACHINERY */}
+      {activeSubTab === 'custom-hiring' && hiringSubTab === 'machinery' && (
+        <AdminCustomHiringPageEditor
+          onSuccess={showSuccess}
+          onError={showError}
+          photoPresets={dynamicPhotoPresets}
+        />
+      )}
+
+      {/* CUSTOM HIRING: SEED STOCK MANAGER */}
+      {activeSubTab === 'custom-hiring' && hiringSubTab === 'seeds' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <form
             ref={seedsFormRef}
@@ -2688,7 +2822,97 @@ export const AdminPanel: React.FC = () => {
         </div>
       )}
 
-      {/* TAB 6: ADMIN ACCESS MANAGEMENT */}
+      {/* DEDICATED WEBSITE PAGE EDITORS */}
+      {activeSubTab === 'about' && (
+        <AdminAboutPageEditor
+          configForm={configForm}
+          onChangeConfig={setConfigForm}
+          onSaveConfig={handleSaveSiteConfig}
+          savingConfig={busyAction === 'save-config'}
+          onSuccess={showSuccess}
+          onError={showError}
+          photoPresets={dynamicPhotoPresets}
+        />
+      )}
+
+      {activeSubTab === 'leadership' && (
+        <AdminLeadershipPageEditor
+          configForm={configForm}
+          onChangeConfig={setConfigForm}
+          onSaveConfig={handleSaveSiteConfig}
+          savingConfig={busyAction === 'save-config'}
+          onSuccess={showSuccess}
+          onError={showError}
+          photoPresets={dynamicPhotoPresets}
+        />
+      )}
+
+      {activeSubTab === 'activities' && (
+        <AdminActivitiesPageEditor
+          onSuccess={showSuccess}
+          onError={showError}
+          photoPresets={dynamicPhotoPresets}
+        />
+      )}
+
+      {activeSubTab === 'oft' && (
+        <AdminOftPageEditor
+          onSuccess={showSuccess}
+          onError={showError}
+          photoPresets={dynamicPhotoPresets}
+        />
+      )}
+
+      {activeSubTab === 'fld' && (
+        <AdminFldPageEditor
+          onSuccess={showSuccess}
+          onError={showError}
+          photoPresets={dynamicPhotoPresets}
+        />
+      )}
+
+      {activeSubTab === 'team' && (
+        <AdminTeamPageEditor
+          onSuccess={showSuccess}
+          onError={showError}
+          photoPresets={dynamicPhotoPresets}
+        />
+      )}
+
+      {activeSubTab === 'publications' && (
+        <AdminPublicationsPageEditor
+          onSuccess={showSuccess}
+          onError={showError}
+          photoPresets={dynamicPhotoPresets}
+        />
+      )}
+
+      {activeSubTab === 'gallery' && (
+        <AdminGalleryPageEditor
+          onSuccess={showSuccess}
+          onError={showError}
+          photoPresets={dynamicPhotoPresets}
+        />
+      )}
+
+      {activeSubTab === 'weather' && (
+        <AdminWeatherPageEditor
+          onSuccess={showSuccess}
+          onError={showError}
+          photoPresets={dynamicPhotoPresets}
+        />
+      )}
+
+      {activeSubTab === 'contact' && (
+        <AdminContactPageEditor
+          configForm={configForm}
+          onChangeConfig={setConfigForm}
+          onSaveConfig={handleSaveSiteConfig}
+          savingConfig={busyAction === 'save-config'}
+        />
+      )}
+
+      {/* ADMIN ACCESS MANAGEMENT */}
       {activeSubTab === 'admins' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <form

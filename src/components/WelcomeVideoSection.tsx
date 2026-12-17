@@ -15,7 +15,6 @@ export function parseHodVideoSource(rawUrl: string | undefined): {
   const url = (rawUrl || '').trim();
   if (!url) return { kind: 'none', embedUrl: '' };
 
-  // YouTube (standard, share, shorts, embed)
   const ytMatch =
     /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/.exec(url);
   if (ytMatch?.[1]) {
@@ -25,7 +24,6 @@ export function parseHodVideoSource(rawUrl: string | undefined): {
     };
   }
 
-  // Google Drive share link
   const driveMatch = /drive\.google\.com\/file\/d\/([A-Za-z0-9_-]+)/.exec(url);
   if (driveMatch?.[1]) {
     return {
@@ -34,7 +32,6 @@ export function parseHodVideoSource(rawUrl: string | undefined): {
     };
   }
 
-  // Direct MP4 / WebM / OGG or generic HTTPS video stream
   if (/^https?:\/\//i.test(url)) {
     return { kind: 'direct', embedUrl: url };
   }
@@ -83,20 +80,36 @@ export const WelcomeVideoSection: React.FC<WelcomeVideoSectionProps> = ({ onNavi
   const progressPercent = (elapsedSeconds / totalSeconds) * 100;
 
   return (
-    <section className="w-full bg-[#f8f4eb] py-12">
+    <section className="w-full bg-slate-50 py-14">
       <div className="max-w-6xl mx-auto px-4 sm:px-6">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
-          {/* Left Column: KVK Malangpora Intro */}
+          {/* Left Column: KVK Malangpora Overview + Vision/Mission Glass Cards */}
           <div className="lg:col-span-6 space-y-5">
-            <h2 className="font-display text-xl sm:text-2xl font-bold text-[#255234] text-center lg:text-left">
-              {siteConfig.shortName}
-            </h2>
+            <div>
+              <h2 className="font-display text-2xl sm:text-3xl font-bold section-title text-center lg:text-left">
+                {siteConfig.shortName}
+              </h2>
+              <p className="mt-3 text-slate-600 text-sm sm:text-[15px] leading-relaxed">
+                {siteConfig.narsStatement}
+              </p>
+            </div>
 
-            <p className="text-stone-800 text-sm sm:text-base leading-relaxed">
-              {siteConfig.narsStatement}
-            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="glass-card p-4">
+                <h3 className="text-sm font-bold text-emerald-600 mb-1">Core Mandate</h3>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Location-specific technology assessment, refinement, and frontline demonstrations across 94 villages.
+                </p>
+              </div>
+              <div className="glass-card p-4">
+                <h3 className="text-sm font-bold text-sky-600 mb-1">District Focus</h3>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  High-density apple orchards, GI Saffron rejuvenation, soil health cards, and agromet advisories.
+                </p>
+              </div>
+            </div>
 
-            <div className="pt-3 border-t border-[#e5decb] flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-600">
+            <div className="pt-2 border-t border-slate-200/80 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
               <span>Established {KVK_INFO.establishedYear}</span>
               <span aria-hidden="true">·</span>
               <span>SKUAST-Kashmir &amp; ICAR ATARI Zone-I</span>
@@ -108,178 +121,177 @@ export const WelcomeVideoSection: React.FC<WelcomeVideoSectionProps> = ({ onNavi
               <button
                 type="button"
                 onClick={() => onNavigateTab('about')}
-                className="text-sm font-semibold text-[#255234] hover:text-[#163621] hover:underline"
+                className="text-xs sm:text-sm font-semibold text-emerald-700 hover:text-emerald-800 hover:underline"
               >
                 About KVK Pulwama →
               </button>
               <button
                 type="button"
                 onClick={() => onNavigateTab('team')}
-                className="text-sm font-semibold text-[#8c5d22] hover:underline"
+                className="text-xs sm:text-sm font-semibold text-sky-700 hover:text-sky-800 hover:underline"
               >
                 Scientific Staff Directory →
               </button>
               <button
                 type="button"
                 onClick={() => onNavigateTab('soil-lab')}
-                className="text-sm font-semibold text-[#255234] hover:text-[#163621] hover:underline"
+                className="text-xs sm:text-sm font-semibold text-emerald-700 hover:text-emerald-800 hover:underline"
               >
                 NPK Fertilizer Calculator →
               </button>
             </div>
           </div>
 
-          {/* Right Column: Message From Head KVK Pulwama Video Player */}
+          {/* Right Column: Message From Head KVK Pulwama Glass Video Frame */}
           <div className="lg:col-span-6 space-y-4">
-            <h2 className="font-display text-xl sm:text-2xl font-bold text-[#255234] text-center">
+            <h2 className="font-display text-2xl sm:text-3xl font-bold section-title text-center">
               Message From Head KVK Pulwama
             </h2>
 
-            <div className="relative aspect-video w-full bg-stone-950 overflow-hidden border border-stone-200 shadow-xs rounded-lg">
-              {isPlaying && videoSource.kind === 'youtube' ? (
-                <iframe
-                  src={videoSource.embedUrl}
-                  title={`${siteConfig.headName} — Head KVK Pulwama Video Address`}
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                  className="w-full h-full border-0"
-                />
-              ) : isPlaying && videoSource.kind === 'drive' ? (
-                <iframe
-                  src={videoSource.embedUrl}
-                  title={`${siteConfig.headName} — Head KVK Pulwama Video Address`}
-                  allow="autoplay"
-                  allowFullScreen
-                  className="w-full h-full border-0"
-                />
-              ) : isPlaying && videoSource.kind === 'direct' ? (
-                <video
-                  src={videoSource.embedUrl}
-                  poster={headPosterSrc}
-                  controls
-                  autoPlay
-                  muted={isMuted}
-                  className="w-full h-full object-cover bg-black"
-                />
-              ) : (
-                <>
-                  {!imgFailed ? (
-                    <img
-                      src={headPosterSrc}
-                      alt={`${siteConfig.headName} — Head KVK Pulwama Video Address`}
-                      referrerPolicy="no-referrer"
-                      onError={() => setImgFailed(true)}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <div className="w-full h-full bg-gradient-to-br from-[#1b3c25] to-[#102618] flex items-center justify-center text-emerald-100 text-xs">
-                      {siteConfig.headName}
-                    </div>
-                  )}
-
-                  {/* Subtle playing caption banner when in photo/transcript mode */}
-                  {isPlaying && (
-                    <div className="absolute top-3 left-3 right-3 bg-black/75 text-white px-3 py-2 text-xs leading-snug rounded">
-                      “{siteConfig.headMessage}”
-                    </div>
-                  )}
-
-                  {/* Center Play Button Overlay when paused */}
-                  {!isPlaying && (
-                    <button
-                      type="button"
-                      onClick={() => setIsPlaying(true)}
-                      aria-label="Play Video Message"
-                      className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/20 hover:bg-black/35 transition-colors group"
-                    >
-                      <span className="w-14 h-14 rounded-full bg-black/75 group-hover:bg-[#4e8f17] text-white flex items-center justify-center transition-colors shadow-md">
-                        <Play className="w-6 h-6 ml-0.5" />
-                      </span>
-                      {videoSource.kind !== 'none' && (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-black/70 text-white text-[11px] font-semibold">
-                          <Video className="w-3 h-3 text-[#e6b355]" />
-                          <span>Watch HoD Video</span>
-                        </span>
-                      )}
-                    </button>
-                  )}
-
-                  {/* Bottom Media Control Bar */}
-                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/75 to-transparent px-3 pt-4 pb-2 text-white">
-                    <div
-                      className="w-full h-1 bg-white/30 mb-2 cursor-pointer"
-                      onClick={(e) => {
-                        const rect = e.currentTarget.getBoundingClientRect();
-                        const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-                        setElapsedSeconds(Math.floor(pct * totalSeconds));
-                      }}
-                    >
-                      <div
-                        className="h-full bg-white transition-all"
-                        style={{ width: `${progressPercent}%` }}
+            <div className="glass-card p-2.5">
+              <div className="relative aspect-video w-full bg-slate-900 overflow-hidden rounded-xl border border-slate-200/70">
+                {isPlaying && videoSource.kind === 'youtube' ? (
+                  <iframe
+                    src={videoSource.embedUrl}
+                    title={`${siteConfig.headName} — Head KVK Pulwama Video Address`}
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                    className="w-full h-full border-0"
+                  />
+                ) : isPlaying && videoSource.kind === 'drive' ? (
+                  <iframe
+                    src={videoSource.embedUrl}
+                    title={`${siteConfig.headName} — Head KVK Pulwama Video Address`}
+                    allow="autoplay"
+                    allowFullScreen
+                    className="w-full h-full border-0"
+                  />
+                ) : isPlaying && videoSource.kind === 'direct' ? (
+                  <video
+                    src={videoSource.embedUrl}
+                    poster={headPosterSrc}
+                    controls
+                    autoPlay
+                    muted={isMuted}
+                    className="w-full h-full object-cover bg-black"
+                  />
+                ) : (
+                  <>
+                    {!imgFailed ? (
+                      <img
+                        src={headPosterSrc}
+                        alt={`${siteConfig.headName} — Head KVK Pulwama Video Address`}
+                        referrerPolicy="no-referrer"
+                        onError={() => setImgFailed(true)}
+                        className="w-full h-full object-cover"
                       />
-                    </div>
+                    ) : (
+                      <div className="w-full h-full bg-gradient-to-br from-emerald-800 to-sky-900 flex items-center justify-center text-emerald-50 text-xs">
+                        {siteConfig.headName}
+                      </div>
+                    )}
 
-                    <div className="flex items-center justify-between text-xs">
-                      <div className="flex items-center gap-3">
-                        <button
-                          type="button"
-                          onClick={() => setIsPlaying(!isPlaying)}
-                          aria-label={isPlaying ? 'Pause video' : 'Play video'}
-                          className="hover:text-emerald-300 transition-colors"
-                        >
-                          {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-                        </button>
-                        <span className="tabular-nums font-medium">
-                          {videoSource.kind !== 'none'
-                            ? 'HoD Video Ready'
-                            : `${formatTime(elapsedSeconds)} / 9:32`}
+                    {isPlaying && (
+                      <div className="absolute top-3 left-3 right-3 bg-slate-900/85 backdrop-blur-xs text-white px-3.5 py-2 text-xs leading-snug rounded-lg">
+                        “{siteConfig.headMessage}”
+                      </div>
+                    )}
+
+                    {!isPlaying && (
+                      <button
+                        type="button"
+                        onClick={() => setIsPlaying(true)}
+                        aria-label="Play Video Message"
+                        className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-slate-950/20 hover:bg-slate-950/35 transition-colors group"
+                      >
+                        <span className="w-14 h-14 rounded-full bg-gradient-to-r from-emerald-500 to-sky-500 group-hover:scale-105 text-white flex items-center justify-center transition-transform shadow-lg">
+                          <Play className="w-6 h-6 ml-0.5" />
                         </span>
+                        {videoSource.kind !== 'none' && (
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900/80 text-white text-[11px] font-semibold">
+                            <Video className="w-3 h-3 text-emerald-400" />
+                            <span>Watch HoD Video</span>
+                          </span>
+                        )}
+                      </button>
+                    )}
+
+                    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/90 via-slate-900/70 to-transparent px-3.5 pt-5 pb-2.5 text-white">
+                      <div
+                        className="w-full h-1 bg-white/30 rounded-full mb-2 cursor-pointer overflow-hidden"
+                        onClick={(e) => {
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+                          setElapsedSeconds(Math.floor(pct * totalSeconds));
+                        }}
+                      >
+                        <div
+                          className="h-full bg-gradient-to-r from-emerald-400 to-sky-400 transition-all"
+                          style={{ width: `${progressPercent}%` }}
+                        />
                       </div>
 
-                      <div className="flex items-center gap-3">
-                        <button
-                          type="button"
-                          onClick={() => setIsMuted(!isMuted)}
-                          aria-label={isMuted ? 'Unmute' : 'Mute'}
-                          className="hover:text-emerald-300 transition-colors"
-                        >
-                          {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setShowTranscriptModal(true)}
-                          aria-label="Open full address and transcript"
-                          title="Open Full Address"
-                          className="hover:text-emerald-300 transition-colors"
-                        >
-                          <Maximize2 className="w-4 h-4" />
-                        </button>
+                      <div className="flex items-center justify-between text-xs">
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => setIsPlaying(!isPlaying)}
+                            aria-label={isPlaying ? 'Pause video' : 'Play video'}
+                            className="hover:text-emerald-300 transition-colors"
+                          >
+                            {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+                          </button>
+                          <span className="tabular-nums font-medium">
+                            {videoSource.kind !== 'none'
+                              ? 'HoD Video Ready'
+                              : `${formatTime(elapsedSeconds)} / 9:32`}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => setIsMuted(!isMuted)}
+                            aria-label={isMuted ? 'Unmute' : 'Mute'}
+                            className="hover:text-emerald-300 transition-colors"
+                          >
+                            {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setShowTranscriptModal(true)}
+                            aria-label="Open full address and transcript"
+                            title="Open Full Address"
+                            className="hover:text-emerald-300 transition-colors"
+                          >
+                            <Maximize2 className="w-4 h-4" />
+                          </button>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                </>
-              )}
+                  </>
+                )}
 
-              {isPlaying && videoSource.kind !== 'none' && (
-                <button
-                  type="button"
-                  onClick={() => setIsPlaying(false)}
-                  aria-label="Close video player"
-                  className="absolute top-2.5 right-2.5 z-20 px-2.5 py-1 rounded bg-black/75 hover:bg-black text-white text-[11px] font-semibold flex items-center gap-1"
-                >
-                  <X className="w-3.5 h-3.5" />
-                  <span>Close Video</span>
-                </button>
-              )}
+                {isPlaying && videoSource.kind !== 'none' && (
+                  <button
+                    type="button"
+                    onClick={() => setIsPlaying(false)}
+                    aria-label="Close video player"
+                    className="absolute top-2.5 right-2.5 z-20 px-2.5 py-1 rounded-lg bg-slate-900/80 hover:bg-slate-900 text-white text-[11px] font-semibold flex items-center gap-1"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                    <span>Close Video</span>
+                  </button>
+                )}
+              </div>
             </div>
 
-            <div className="flex items-center justify-between text-xs text-stone-600 gap-3">
+            <div className="flex items-center justify-between text-xs text-slate-600 gap-3 px-1">
               <span>{siteConfig.headName} · {siteConfig.headRole}</span>
               <button
                 type="button"
                 onClick={() => setShowTranscriptModal(true)}
-                className="inline-flex items-center gap-1 text-[#1d6ef5] hover:underline font-medium shrink-0"
+                className="inline-flex items-center gap-1 text-sky-600 hover:text-sky-700 hover:underline font-semibold shrink-0"
               >
                 <FileText className="w-3.5 h-3.5" />
                 <span>Read Full Message</span>
@@ -291,12 +303,12 @@ export const WelcomeVideoSection: React.FC<WelcomeVideoSectionProps> = ({ onNavi
 
       {/* Full Address & Transcript Modal */}
       {showTranscriptModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75">
-          <div className="bg-white max-w-2xl w-full rounded-lg shadow-xl border border-stone-200 overflow-hidden">
-            <div className="bg-[#255234] text-white px-5 py-4 flex items-center justify-between">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-xs">
+          <div className="bg-white max-w-2xl w-full rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+            <div className="bg-gradient-to-r from-emerald-700 to-sky-700 text-white px-5 py-4 flex items-center justify-between">
               <div>
                 <h3 className="text-base font-bold">Message From Head, KVK Pulwama</h3>
-                <p className="text-xs text-white/90">{siteConfig.headName} · {siteConfig.headRole}</p>
+                <p className="text-xs text-emerald-100">{siteConfig.headName} · {siteConfig.headRole}</p>
               </div>
               <button
                 type="button"
@@ -308,8 +320,8 @@ export const WelcomeVideoSection: React.FC<WelcomeVideoSectionProps> = ({ onNavi
               </button>
             </div>
 
-            <div className="p-5 sm:p-6 space-y-4 text-sm text-stone-700 leading-relaxed max-h-[75vh] overflow-y-auto">
-              <div className="aspect-video w-full bg-stone-900 overflow-hidden rounded">
+            <div className="p-5 sm:p-6 space-y-4 text-sm text-slate-700 leading-relaxed max-h-[75vh] overflow-y-auto">
+              <div className="aspect-video w-full bg-slate-900 overflow-hidden rounded-xl">
                 {videoSource.kind === 'youtube' || videoSource.kind === 'drive' ? (
                   <iframe
                     src={videoSource.embedUrl.replace('autoplay=1', 'autoplay=0')}
@@ -342,7 +354,7 @@ export const WelcomeVideoSection: React.FC<WelcomeVideoSectionProps> = ({ onNavi
               <p>
                 Whether it is rejuvenating Pampore's GI-tagged Kashmiri Saffron through certified corm grading and micro-irrigation, transitioning traditional orchards to high-density clonal apple blocks, conducting Cluster Frontline Demonstrations on oilseeds and pulses, or providing timely Soil Health Cards and Agromet advisories — our Subject Matter Specialists are available on campus and in your villages.
               </p>
-              <p className="font-semibold text-stone-900">
+              <p className="font-semibold text-slate-900">
                 Contact KVK Pulwama Office: {siteConfig.phone} / {siteConfig.mobile} · Email: {siteConfig.email}
               </p>
             </div>

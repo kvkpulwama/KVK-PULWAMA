@@ -2,114 +2,44 @@
   "entities": {
     "SiteConfig": {
       "title": "SiteConfig",
-      "description": "Global institutional settings, homepage text, head message, and impact statistics for KVK Pulwama.",
+      "description": "Global institutional settings, homepage text, head message, about profile, contact info, and impact statistics for KVK Pulwama.",
       "type": "object",
       "properties": {
-        "shortName": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 100
-        },
-        "narsStatement": {
-          "type": "string",
-          "minLength": 10,
-          "maxLength": 800
-        },
-        "headName": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 120
-        },
-        "headRole": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 150
-        },
-        "headMessage": {
-          "type": "string",
-          "minLength": 10,
-          "maxLength": 2000
-        },
-        "headImage": {
-          "type": "string",
-          "minLength": 0,
-          "maxLength": 800000
-        },
-        "headVideoUrl": {
-          "type": "string",
-          "minLength": 0,
-          "maxLength": 500
-        },
-        "aboutGenesis": {
-          "type": "string",
-          "minLength": 10,
-          "maxLength": 2000
-        },
-        "phone": {
-          "type": "string",
-          "minLength": 5,
-          "maxLength": 40
-        },
-        "mobile": {
-          "type": "string",
-          "minLength": 5,
-          "maxLength": 40
-        },
-        "email": {
-          "type": "string",
-          "format": "email",
-          "minLength": 5,
-          "maxLength": 120
-        },
-        "address": {
-          "type": "string",
-          "minLength": 5,
-          "maxLength": 300
-        },
-        "hours": {
-          "type": "string",
-          "minLength": 5,
-          "maxLength": 160
-        },
-        "farmersTrained": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 30
-        },
-        "fldConducted": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 30
-        },
-        "soilSamplesTested": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 30
-        },
-        "seedSuppliedQuintals": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 30
-        },
-        "villagesAdopted": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 30
-        },
-        "extensionActivities": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 30
-        },
-        "updatedBy": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "shortName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "narsStatement": { "type": "string", "minLength": 10, "maxLength": 800 },
+        "headName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "headRole": { "type": "string", "minLength": 2, "maxLength": 150 },
+        "headMessage": { "type": "string", "minLength": 10, "maxLength": 2000 },
+        "headImage": { "type": "string", "minLength": 0, "maxLength": 800000 },
+        "headVideoUrl": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "aboutGenesis": { "type": "string", "minLength": 10, "maxLength": 2000 },
+        "aboutHeaderDesc": { "type": "string", "minLength": 0, "maxLength": 1000 },
+        "aboutSecondPara": { "type": "string", "minLength": 0, "maxLength": 1500 },
+        "agroClimaticZone": { "type": "string", "minLength": 0, "maxLength": 180 },
+        "districtArea": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "districtAltitude": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "districtRainfall": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "districtSoils": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "districtCrops": { "type": "string", "minLength": 0, "maxLength": 400 },
+        "phone": { "type": "string", "minLength": 5, "maxLength": 40 },
+        "mobile": { "type": "string", "minLength": 5, "maxLength": 40 },
+        "email": { "type": "string", "format": "email", "minLength": 5, "maxLength": 120 },
+        "altEmail": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "tollFree": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "address": { "type": "string", "minLength": 5, "maxLength": 300 },
+        "hours": { "type": "string", "minLength": 5, "maxLength": 160 },
+        "soilSampleHours": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "campusLocationNote": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "routeNote": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "mapsUrl": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "farmersTrained": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "fldConducted": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "soilSamplesTested": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "seedSuppliedQuintals": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "villagesAdopted": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "extensionActivities": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
         "shortName",
@@ -138,56 +68,17 @@
       "description": "Hero carousel slide displayed at the top of the KVK Pulwama front page.",
       "type": "object",
       "properties": {
-        "kicker": {
-          "type": "string",
-          "minLength": 0,
-          "maxLength": 140
-        },
-        "titleLine1": {
-          "type": "string",
-          "minLength": 0,
-          "maxLength": 100
-        },
-        "titleLine2": {
-          "type": "string",
-          "minLength": 0,
-          "maxLength": 100
-        },
-        "description": {
-          "type": "string",
-          "minLength": 0,
-          "maxLength": 400
-        },
-        "image": {
-          "type": "string",
-          "minLength": 5,
-          "maxLength": 800000
-        },
-        "alt": {
-          "type": "string",
-          "minLength": 0,
-          "maxLength": 200
-        },
-        "imageFit": {
-          "type": "string",
-          "enum": ["auto", "cover", "contain"]
-        },
-        "sortOrder": {
-          "type": "number"
-        },
-        "authorId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "kicker": { "type": "string", "minLength": 0, "maxLength": 140 },
+        "titleLine1": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "titleLine2": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "description": { "type": "string", "minLength": 0, "maxLength": 400 },
+        "image": { "type": "string", "minLength": 5, "maxLength": 800000 },
+        "alt": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "imageFit": { "type": "string", "enum": ["auto", "cover", "contain"] },
+        "sortOrder": { "type": "number" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
         "kicker",
@@ -202,63 +93,55 @@
         "updatedAt"
       ]
     },
+    "FrontCard": {
+      "title": "FrontCard",
+      "description": "Front page mandate card displaying KVK Pulwama services, photo, description, and action button.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "description": { "type": "string", "minLength": 5, "maxLength": 400 },
+        "image": { "type": "string", "minLength": 0, "maxLength": 800000 },
+        "alt": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "ctaLabel": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "actionType": { "type": "string", "enum": ["tab", "ask-expert"] },
+        "targetTab": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "isPhone": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "description",
+        "image",
+        "alt",
+        "ctaLabel",
+        "actionType",
+        "targetTab",
+        "isPhone",
+        "sortOrder",
+        "authorId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
     "MajorEvent": {
       "title": "MajorEvent",
       "description": "Institutional event, meeting, field day, or awareness drive published by KVK Pulwama.",
       "type": "object",
       "properties": {
-        "title": {
-          "type": "string",
-          "minLength": 3,
-          "maxLength": 180
-        },
-        "date": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 80
-        },
-        "summary": {
-          "type": "string",
-          "minLength": 10,
-          "maxLength": 800
-        },
-        "fullReport": {
-          "type": "string",
-          "minLength": 10,
-          "maxLength": 2500
-        },
-        "venue": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 200
-        },
-        "collaborators": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 250
-        },
-        "image": {
-          "type": "string",
-          "minLength": 0,
-          "maxLength": 800000
-        },
-        "customGraphic": {
-          "type": "string",
-          "enum": ["none", "viksit-krishi"]
-        },
-        "authorId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "title": { "type": "string", "minLength": 3, "maxLength": 180 },
+        "date": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "summary": { "type": "string", "minLength": 10, "maxLength": 800 },
+        "fullReport": { "type": "string", "minLength": 10, "maxLength": 2500 },
+        "venue": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "collaborators": { "type": "string", "minLength": 2, "maxLength": 250 },
+        "image": { "type": "string", "minLength": 0, "maxLength": 800000 },
+        "customGraphic": { "type": "string", "enum": ["none", "viksit-krishi"] },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
         "title",
@@ -278,33 +161,12 @@
       "description": "Public announcement, circular, or advisory shown in the Notices ticker.",
       "type": "object",
       "properties": {
-        "title": {
-          "type": "string",
-          "minLength": 5,
-          "maxLength": 260
-        },
-        "date": {
-          "type": "string",
-          "minLength": 3,
-          "maxLength": 60
-        },
-        "category": {
-          "type": "string",
-          "enum": ["Circular", "Tender", "Recruitment", "Advisory", "Event"]
-        },
-        "authorId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "title": { "type": "string", "minLength": 5, "maxLength": 260 },
+        "date": { "type": "string", "minLength": 3, "maxLength": 60 },
+        "category": { "type": "string", "enum": ["Circular", "Tender", "Recruitment", "Advisory", "Event"] },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["title", "date", "category", "authorId", "createdAt", "updatedAt"]
     },
@@ -313,16 +175,8 @@
       "description": "Live seed and planting material availability item at KVK Malangpora.",
       "type": "object",
       "properties": {
-        "crop": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 100
-        },
-        "variety": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 180
-        },
+        "crop": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "variety": { "type": "string", "minLength": 2, "maxLength": 180 },
         "category": {
           "type": "string",
           "enum": [
@@ -333,43 +187,14 @@
             "Bio-Control / Compost"
           ]
         },
-        "availableQty": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 60
-        },
-        "unitPrice": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 40
-        },
-        "unit": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 30
-        },
-        "season": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 80
-        },
-        "status": {
-          "type": "string",
-          "enum": ["Available", "Limited Stock", "Booking Open"]
-        },
-        "authorId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "availableQty": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "unitPrice": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "unit": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "season": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "status": { "type": "string", "enum": ["Available", "Limited Stock", "Booking Open"] },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
         "crop",
@@ -385,117 +210,427 @@
         "updatedAt"
       ]
     },
-    "AdminUser": {
-      "title": "AdminUser",
-      "description": "Authorized KVK Pulwama portal administrator record.",
+    "InfoCard": {
+      "title": "InfoCard",
+      "description": "Structured card items used across About (mandates, campus facilities) and Activities (capacity stats, extension highlights, flagship missions).",
       "type": "object",
       "properties": {
-        "email": {
+        "section": {
           "type": "string",
-          "format": "email",
-          "minLength": 5,
-          "maxLength": 120
+          "enum": [
+            "about-mandate",
+            "about-facility",
+            "activity-stat",
+            "activity-extension",
+            "activity-flagship"
+          ]
         },
-        "displayName": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 100
-        },
-        "role": {
-          "type": "string",
-          "enum": ["admin"]
-        },
-        "addedBy": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        }
-      },
-      "required": ["email", "displayName", "role", "addedBy", "createdAt"]
-    },
-    "FrontCard": {
-      "title": "FrontCard",
-      "description": "Front page mandate card displaying KVK Pulwama services, photo, description, and action button.",
-      "type": "object",
-      "properties": {
-        "title": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 100
-        },
-        "description": {
-          "type": "string",
-          "minLength": 5,
-          "maxLength": 400
-        },
-        "image": {
-          "type": "string",
-          "minLength": 0,
-          "maxLength": 800000
-        },
-        "alt": {
-          "type": "string",
-          "minLength": 0,
-          "maxLength": 200
-        },
-        "ctaLabel": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 50
-        },
-        "actionType": {
-          "type": "string",
-          "enum": ["tab", "ask-expert"]
-        },
-        "targetTab": {
-          "type": "string",
-          "minLength": 0,
-          "maxLength": 40
-        },
-        "isPhone": {
-          "type": "boolean"
-        },
-        "sortOrder": {
-          "type": "number"
-        },
-        "authorId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "badge": { "type": "string", "minLength": 0, "maxLength": 60 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "value": { "type": "string", "minLength": 0, "maxLength": 60 },
+        "description": { "type": "string", "minLength": 5, "maxLength": 800 },
+        "sortOrder": { "type": "number" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
+        "section",
+        "badge",
         "title",
+        "value",
         "description",
-        "image",
-        "alt",
-        "ctaLabel",
-        "actionType",
-        "targetTab",
-        "isPhone",
         "sortOrder",
         "authorId",
         "createdAt",
         "updatedAt"
       ]
+    },
+    "Leader": {
+      "title": "Leader",
+      "description": "Leadership and governance card displayed on the Leadership page.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "role": { "type": "string", "minLength": 2, "maxLength": 150 },
+        "subtitle": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "message": { "type": "string", "minLength": 5, "maxLength": 1000 },
+        "photo": { "type": "string", "minLength": 0, "maxLength": 800000 },
+        "initials": { "type": "string", "minLength": 1, "maxLength": 8 },
+        "sortOrder": { "type": "number" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "name",
+        "role",
+        "subtitle",
+        "message",
+        "photo",
+        "initials",
+        "sortOrder",
+        "authorId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ThrustArea": {
+      "title": "ThrustArea",
+      "description": "District Pulwama agro-ecological focus / thrust area displayed on the About page.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "subtitle": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "badge": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "image": { "type": "string", "minLength": 0, "maxLength": 800000 },
+        "description": { "type": "string", "minLength": 5, "maxLength": 1000 },
+        "points": { "type": "array" },
+        "impactStat": { "type": "string", "minLength": 2, "maxLength": 300 },
+        "sortOrder": { "type": "number" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "subtitle",
+        "badge",
+        "image",
+        "description",
+        "points",
+        "impactStat",
+        "sortOrder",
+        "authorId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OftDemo": {
+      "title": "OftDemo",
+      "description": "On-Farm Testing (OFT) trial summary displayed on the OFT page.",
+      "type": "object",
+      "properties": {
+        "category": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "title": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "description": { "type": "string", "minLength": 5, "maxLength": 800 },
+        "result": { "type": "string", "minLength": 5, "maxLength": 500 },
+        "sortOrder": { "type": "number" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "category",
+        "title",
+        "description",
+        "result",
+        "sortOrder",
+        "authorId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FldDemo": {
+      "title": "FldDemo",
+      "description": "Frontline Demonstration (FLD) crop performance row displayed on the FLD page.",
+      "type": "object",
+      "properties": {
+        "crop": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "technology": { "type": "string", "minLength": 2, "maxLength": 250 },
+        "coverage": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "demoYield": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "checkYield": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "percentIncrease": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "sortOrder": { "type": "number" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "crop",
+        "technology",
+        "coverage",
+        "demoYield",
+        "checkYield",
+        "percentIncrease",
+        "sortOrder",
+        "authorId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TrainingItem": {
+      "title": "TrainingItem",
+      "description": "Vocational training course item displayed on the Activities page.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 3, "maxLength": 220 },
+        "category": { "type": "string", "enum": ["Farmers", "Rural Youth", "Extension Personnel", "Women SHG"] },
+        "startDate": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "endDate": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "duration": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "venue": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "coordinator": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "totalSeats": { "type": "number" },
+        "availableSeats": { "type": "number" },
+        "eligibility": { "type": "string", "minLength": 2, "maxLength": 250 },
+        "status": { "type": "string", "enum": ["Open", "Filling Fast", "Closed"] },
+        "sortOrder": { "type": "number" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "category",
+        "startDate",
+        "endDate",
+        "duration",
+        "venue",
+        "coordinator",
+        "totalSeats",
+        "availableSeats",
+        "eligibility",
+        "status",
+        "sortOrder",
+        "authorId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SuccessStoryEntry": {
+      "title": "SuccessStoryEntry",
+      "description": "Progressive farmer success story spotlight shown on FLD and Events pages.",
+      "type": "object",
+      "properties": {
+        "farmerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "village": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "enterprise": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "innovation": { "type": "string", "minLength": 5, "maxLength": 800 },
+        "annualIncomeBefore": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "annualIncomeAfter": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "impact": { "type": "string", "minLength": 5, "maxLength": 600 },
+        "image": { "type": "string", "minLength": 0, "maxLength": 800000 },
+        "sortOrder": { "type": "number" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "farmerName",
+        "village",
+        "enterprise",
+        "innovation",
+        "annualIncomeBefore",
+        "annualIncomeAfter",
+        "impact",
+        "image",
+        "sortOrder",
+        "authorId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MachineryItem": {
+      "title": "MachineryItem",
+      "description": "Custom Hiring Centre (CHC) farm machinery item displayed on the Custom Hiring page.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "model": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "rate": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "availability": { "type": "string", "enum": ["Available", "Booked"] },
+        "purpose": { "type": "string", "minLength": 5, "maxLength": 400 },
+        "sortOrder": { "type": "number" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "name",
+        "model",
+        "rate",
+        "availability",
+        "purpose",
+        "sortOrder",
+        "authorId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StaffProfile": {
+      "title": "StaffProfile",
+      "description": "Scientific and technical faculty/staff member shown in the Team directory.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "designation": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "discipline": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "qualification": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "minLength": 5, "maxLength": 120 },
+        "phone": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "photoUrl": { "type": "string", "minLength": 0, "maxLength": 800000 },
+        "specialization": { "type": "string", "minLength": 3, "maxLength": 500 },
+        "sortOrder": { "type": "number" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "name",
+        "designation",
+        "discipline",
+        "qualification",
+        "email",
+        "phone",
+        "photoUrl",
+        "specialization",
+        "sortOrder",
+        "authorId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PublicationItem": {
+      "title": "PublicationItem",
+      "description": "Official SAC proceeding, annual progress report, or action plan published on the Publications page.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 3, "maxLength": 220 },
+        "date": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "summary": { "type": "string", "minLength": 5, "maxLength": 1200 },
+        "highlights": { "type": "array" },
+        "sortOrder": { "type": "number" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "date",
+        "category",
+        "summary",
+        "highlights",
+        "sortOrder",
+        "authorId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GalleryEntry": {
+      "title": "GalleryEntry",
+      "description": "Photo gallery item displayed on the Gallery page.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "category": {
+          "type": "string",
+          "enum": ["Saffron", "Apple Orchards", "Trainings", "Kisan Mela", "Labs & Farm", "Events"]
+        },
+        "url": { "type": "string", "minLength": 5, "maxLength": 800000 },
+        "date": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "description": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "sortOrder": { "type": "number" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "category",
+        "url",
+        "date",
+        "description",
+        "sortOrder",
+        "authorId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WeatherBulletin": {
+      "title": "WeatherBulletin",
+      "description": "Agrometeorological district bulletin summary and weather snapshot on the Weather page.",
+      "type": "object",
+      "properties": {
+        "bulletinNo": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "title": { "type": "string", "minLength": 3, "maxLength": 180 },
+        "issueDate": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "validUntil": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "tempRange": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "humidity": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "rainfallChance": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "windVelocity": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "tempNote": { "type": "string", "minLength": 0, "maxLength": 60 },
+        "humidityNote": { "type": "string", "minLength": 0, "maxLength": 60 },
+        "rainfallNote": { "type": "string", "minLength": 0, "maxLength": 60 },
+        "windNote": { "type": "string", "minLength": 0, "maxLength": 60 },
+        "summary": { "type": "string", "minLength": 5, "maxLength": 1500 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "bulletinNo",
+        "title",
+        "issueDate",
+        "validUntil",
+        "tempRange",
+        "humidity",
+        "rainfallChance",
+        "windVelocity",
+        "tempNote",
+        "humidityNote",
+        "rainfallNote",
+        "windNote",
+        "summary",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "WeatherCropAdvisory": {
+      "title": "WeatherCropAdvisory",
+      "description": "Crop-specific advisory displayed inside the Agromet Weather Bulletin on the Weather page.",
+      "type": "object",
+      "properties": {
+        "crop": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "stage": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "advisory": { "type": "string", "minLength": 5, "maxLength": 1500 },
+        "preventiveMeasure": { "type": "string", "minLength": 5, "maxLength": 800 },
+        "sortOrder": { "type": "number" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "crop",
+        "stage",
+        "advisory",
+        "preventiveMeasure",
+        "sortOrder",
+        "authorId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized KVK Pulwama portal administrator record.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email", "minLength": 5, "maxLength": 120 },
+        "displayName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "role": { "type": "string", "enum": ["admin"] },
+        "addedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "displayName", "role", "addedBy", "createdAt"]
     }
   },
   "firestore": {
     "/siteConfig/{configId}": {
       "schema": { "$ref": "#/entities/SiteConfig" },
-      "description": "Public site configuration and editable homepage/about text."
+      "description": "Public site configuration and editable homepage/about/contact text."
     },
     "/heroSlides/{slideId}": {
       "schema": { "$ref": "#/entities/HeroSlide" },
@@ -516,6 +651,58 @@
     "/seedStock/{seedId}": {
       "schema": { "$ref": "#/entities/SeedStock" },
       "description": "Seed and planting material inventory managed via the Admin Panel."
+    },
+    "/infoCards/{cardId}": {
+      "schema": { "$ref": "#/entities/InfoCard" },
+      "description": "Editable institutional mandate, infrastructure, activity stats, extension, and flagship mission cards."
+    },
+    "/leaders/{leaderId}": {
+      "schema": { "$ref": "#/entities/Leader" },
+      "description": "Leadership and governance profile cards on the Leadership page."
+    },
+    "/thrustAreas/{areaId}": {
+      "schema": { "$ref": "#/entities/ThrustArea" },
+      "description": "Agro-ecological thrust area tabs shown on the About page."
+    },
+    "/oftDemos/{oftId}": {
+      "schema": { "$ref": "#/entities/OftDemo" },
+      "description": "On-Farm Testing trials displayed on the OFT page."
+    },
+    "/fldDemos/{fldId}": {
+      "schema": { "$ref": "#/entities/FldDemo" },
+      "description": "Frontline Demonstration yield comparison rows shown on the FLD page."
+    },
+    "/trainings/{trainingId}": {
+      "schema": { "$ref": "#/entities/TrainingItem" },
+      "description": "Vocational training programs displayed on the Activities page."
+    },
+    "/successStories/{storyId}": {
+      "schema": { "$ref": "#/entities/SuccessStoryEntry" },
+      "description": "Progressive farmer success stories displayed on FLD and Events pages."
+    },
+    "/machinery/{itemId}": {
+      "schema": { "$ref": "#/entities/MachineryItem" },
+      "description": "Custom Hiring Centre farm machinery items shown on Custom Hiring page."
+    },
+    "/staffMembers/{staffId}": {
+      "schema": { "$ref": "#/entities/StaffProfile" },
+      "description": "Faculty and staff directory displayed on Team and Contact pages."
+    },
+    "/publications/{pubId}": {
+      "schema": { "$ref": "#/entities/PublicationItem" },
+      "description": "Official SAC reports, APRs, and Action Plans displayed on Publications page."
+    },
+    "/galleryItems/{galleryId}": {
+      "schema": { "$ref": "#/entities/GalleryEntry" },
+      "description": "Photo gallery entries displayed on the Gallery page."
+    },
+    "/weatherAdvisory/{docId}": {
+      "schema": { "$ref": "#/entities/WeatherBulletin" },
+      "description": "District Agromet Advisory bulletin header and snapshot metrics."
+    },
+    "/weatherCrops/{cropId}": {
+      "schema": { "$ref": "#/entities/WeatherCropAdvisory" },
+      "description": "Crop-wise agrometeorological advisories on the Weather page."
     },
     "/admins/{adminUid}": {
       "schema": { "$ref": "#/entities/AdminUser" },

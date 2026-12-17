@@ -1,5 +1,22 @@
 import React, { useState } from 'react';
-import { Menu, X } from 'lucide-react';
+import {
+  Menu,
+  X,
+  Home,
+  Landmark,
+  Award,
+  CalendarCheck,
+  Compass,
+  Sprout,
+  CalendarDays,
+  Tractor,
+  Users,
+  FileText,
+  Images,
+  CloudSun,
+  Phone,
+  type LucideIcon,
+} from 'lucide-react';
 
 export type NavTabId =
   | 'home'
@@ -25,20 +42,20 @@ interface NavbarProps {
 export const Navbar: React.FC<NavbarProps> = ({ activeTab, onSelectTab }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const navItems: { id: NavTabId; label: string }[] = [
-    { id: 'home', label: 'HOME' },
-    { id: 'about', label: 'ABOUT' },
-    { id: 'leadership', label: 'LEADERSHIP' },
-    { id: 'activities', label: 'ACTIVITIES' },
-    { id: 'oft', label: 'OFT' },
-    { id: 'fld', label: 'FLD' },
-    { id: 'events', label: 'EVENTS' },
-    { id: 'custom-hiring', label: 'CUSTOM HIRING' },
-    { id: 'team', label: 'TEAM' },
-    { id: 'publications', label: 'PUBLICATIONS' },
-    { id: 'gallery', label: 'GALLERY' },
-    { id: 'weather', label: 'WEATHER' },
-    { id: 'contact', label: 'CONTACT' },
+  const navItems: { id: NavTabId; label: string; icon: LucideIcon }[] = [
+    { id: 'home', label: 'Home', icon: Home },
+    { id: 'about', label: 'About', icon: Landmark },
+    { id: 'leadership', label: 'Leadership', icon: Award },
+    { id: 'activities', label: 'Activities', icon: CalendarCheck },
+    { id: 'oft', label: 'OFT', icon: Compass },
+    { id: 'fld', label: 'FLD', icon: Sprout },
+    { id: 'events', label: 'Events', icon: CalendarDays },
+    { id: 'custom-hiring', label: 'Custom Hiring', icon: Tractor },
+    { id: 'team', label: 'Team', icon: Users },
+    { id: 'publications', label: 'Publications', icon: FileText },
+    { id: 'gallery', label: 'Gallery', icon: Images },
+    { id: 'weather', label: 'Weather', icon: CloudSun },
+    { id: 'contact', label: 'Contact', icon: Phone },
   ];
 
   const handleNavigate = (id: NavTabId) => {
@@ -47,13 +64,17 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, onSelectTab }) => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const activeItem = navItems.find((i) => i.id === activeTab) ?? navItems[0];
+  const ActiveIcon = activeItem.icon;
+
   return (
-    <nav className="sticky top-0 z-40 w-full bg-[#1e432a] border-t border-b border-white/10 text-white shadow-xs">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6">
-        {/* Desktop Centered Uppercase Single-Line Nav matching kvkgurez.in/index.html#home */}
-        <div className="hidden lg:flex items-center justify-center gap-3.5 xl:gap-5 h-10 overflow-x-auto">
+    <nav className="sticky top-0 z-40 w-full bg-[#4e9525] text-white border-b border-[#3d781b] shadow-sm">
+      <div className="max-w-7xl mx-auto px-2 sm:px-4">
+        {/* Desktop Stately Icon + Label Menu Strip */}
+        <div className="hidden lg:flex items-stretch justify-center divide-x divide-white/20 border-x border-white/20 overflow-x-auto">
           {navItems.map((item) => {
             const isActive = activeTab === item.id;
+            const Icon = item.icon;
             return (
               <a
                 key={item.id}
@@ -62,27 +83,43 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, onSelectTab }) => {
                   e.preventDefault();
                   handleNavigate(item.id);
                 }}
-                className={`text-[11px] font-bold tracking-wider whitespace-nowrap shrink-0 py-2 transition-colors ${
+                className={`group relative flex-1 min-w-0 px-2 xl:px-3 py-2.5 flex flex-col items-center justify-center gap-1.5 text-center transition-colors ${
                   isActive
-                    ? 'text-[#e6b355]'
-                    : 'text-white/90 hover:text-[#e6b355]'
+                    ? 'bg-[#3d781b] text-white'
+                    : 'text-white/95 hover:bg-[#43821f] hover:text-white'
                 }`}
               >
-                {item.label}
+                <span className="w-8 h-8 rounded-full bg-white text-[#4e9525] flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform shrink-0">
+                  <Icon className="w-4 h-4 stroke-[2.2]" />
+                </span>
+                <span className="text-[10px] xl:text-[11px] font-bold uppercase tracking-wider leading-none whitespace-nowrap">
+                  {item.label}
+                </span>
+                {isActive && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-0 bottom-0 h-0.5 bg-white"
+                  />
+                )}
               </a>
             );
           })}
         </div>
 
         {/* Tablet / Mobile Navigation Bar */}
-        <div className="flex lg:hidden items-center justify-between h-11">
-          <span className="text-xs font-bold tracking-wider text-[#e6b355]">
-            {navItems.find((i) => i.id === activeTab)?.label || 'HOME'}
-          </span>
+        <div className="flex lg:hidden items-center justify-between h-12 px-2">
+          <div className="flex items-center gap-2">
+            <span className="w-7 h-7 rounded-full bg-white text-[#4e9525] flex items-center justify-center shadow-xs">
+              <ActiveIcon className="w-3.5 h-3.5 stroke-[2.2]" />
+            </span>
+            <span className="text-xs font-bold uppercase tracking-wider text-white">
+              {activeItem.label}
+            </span>
+          </div>
           <button
             type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="p-2 rounded text-white hover:bg-white/10 focus:outline-hidden"
+            className="p-2 rounded-lg text-white hover:bg-[#3d781b] focus:outline-hidden"
             aria-label="Toggle Menu"
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -92,9 +129,10 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, onSelectTab }) => {
 
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
-        <div className="lg:hidden bg-[#193823] border-t border-white/10 px-4 py-3 grid grid-cols-2 gap-1.5">
+        <div className="lg:hidden bg-[#43821f] border-t border-[#3d781b] px-4 py-3 grid grid-cols-2 sm:grid-cols-3 gap-2">
           {navItems.map((item) => {
             const isActive = activeTab === item.id;
+            const Icon = item.icon;
             return (
               <a
                 key={item.id}
@@ -103,13 +141,16 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, onSelectTab }) => {
                   e.preventDefault();
                   handleNavigate(item.id);
                 }}
-                className={`text-left px-3 py-2 rounded text-xs font-bold tracking-wider ${
+                className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
                   isActive
-                    ? 'bg-[#255234] text-[#e6b355]'
-                    : 'text-white/90 hover:bg-[#255234]'
+                    ? 'bg-[#336616] text-white'
+                    : 'text-white/95 hover:bg-[#4e9525]'
                 }`}
               >
-                {item.label}
+                <span className="w-6 h-6 rounded-full bg-white text-[#4e9525] flex items-center justify-center shrink-0">
+                  <Icon className="w-3.5 h-3.5 stroke-[2.2]" />
+                </span>
+                <span className="uppercase tracking-wide text-[11px] font-bold">{item.label}</span>
               </a>
             );
           })}

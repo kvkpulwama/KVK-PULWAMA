@@ -18,8 +18,17 @@ export const MandateCardsSection: React.FC<MandateCardsSectionProps> = ({
   if (frontCards.length === 0) return null;
 
   return (
-    <section className="w-full bg-white py-12 border-t border-stone-200">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6">
+    <section className="w-full bg-white py-14 border-t border-slate-200/80">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-10">
+        <div className="text-center max-w-2xl mx-auto">
+          <h2 className="font-display text-2xl sm:text-3xl font-bold text-slate-900">
+            Field Mandates &amp; <span className="section-title">Extension Services</span>
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-500 mt-2">
+            Direct field-to-farmer advisory programs, orchard diagnostic visits, and cluster demonstrations across District Pulwama.
+          </p>
+        </div>
+
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 items-stretch">
           {frontCards.map((card) => {
             const hasValidImage = Boolean(card.image && !failedImages[card.id]);
@@ -35,10 +44,10 @@ export const MandateCardsSection: React.FC<MandateCardsSectionProps> = ({
             return (
               <div
                 key={card.id}
-                className="group flex flex-col justify-between bg-white border border-stone-200 hover:border-[#255234]/40 rounded-lg overflow-hidden text-center shadow-2xs hover:shadow-md hover:-translate-y-1 transition-all duration-300"
+                className="glass-card group flex flex-col justify-between p-4 text-center hover:-translate-y-1.5 transition-all duration-300"
               >
                 <div>
-                  <div className="w-full aspect-4/3 overflow-hidden bg-[#1b3c25]">
+                  <div className="w-full aspect-4/3 overflow-hidden rounded-xl bg-gradient-to-br from-emerald-50 to-sky-50 border border-slate-200/70">
                     {hasValidImage ? (
                       <img
                         src={card.image}
@@ -47,33 +56,33 @@ export const MandateCardsSection: React.FC<MandateCardsSectionProps> = ({
                         onError={() =>
                           setFailedImages((prev) => ({ ...prev, [card.id]: true }))
                         }
-                        className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                       />
                     ) : (
-                      <div className="w-full h-full flex flex-col items-center justify-center text-emerald-100/80 gap-2">
-                        <Sprout className="w-8 h-8 text-[#e6b355]" />
+                      <div className="w-full h-full flex flex-col items-center justify-center text-emerald-700/80 gap-2">
+                        <Sprout className="w-8 h-8 text-emerald-600" />
                         <span className="text-[11px] font-semibold px-3">{card.title}</span>
                       </div>
                     )}
                   </div>
 
-                  <div className="p-4 pb-2">
-                    <h3 className="text-base font-bold text-[#255234] leading-snug mb-2.5">
+                  <div className="pt-4 px-1 pb-2">
+                    <h3 className="text-base font-bold text-emerald-700 leading-snug mb-2">
                       {card.title}
                     </h3>
-                    <p className="text-xs sm:text-[13px] text-stone-600 leading-relaxed">
+                    <p className="text-xs sm:text-[13px] text-slate-600 leading-relaxed">
                       {card.description}
                     </p>
                   </div>
                 </div>
 
-                <div className="px-4 pb-5 pt-3 flex justify-center">
+                <div className="pt-3 pb-1 flex justify-center">
                   <button
                     type="button"
                     onClick={handleAction}
-                    className="inline-flex items-center justify-center gap-1.5 px-5 py-2 rounded-full bg-[#255234] hover:bg-[#1b3c25] text-white text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 tabular-nums"
+                    className="inline-flex items-center justify-center gap-1.5 px-5 py-2 rounded-lg bg-gradient-to-r from-emerald-600 to-sky-600 hover:opacity-95 text-white text-xs sm:text-[13px] font-semibold shadow-sm shadow-emerald-600/20 transition-all whitespace-nowrap shrink-0 tabular-nums"
                   >
-                    {card.isPhone && <Phone className="w-3.5 h-3.5 text-[#e6b355]" />}
+                    {card.isPhone && <Phone className="w-3.5 h-3.5 text-white" />}
                     <span>{card.ctaLabel || 'Know More'}</span>
                   </button>
                 </div>

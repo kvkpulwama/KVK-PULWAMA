@@ -92,7 +92,7 @@ export interface NoticeItem {
 export interface GalleryImage {
   id: string;
   title: string;
-  category: 'Saffron' | 'Apple Orchards' | 'Trainings' | 'Kisan Mela' | 'Labs & Farm';
+  category: 'Saffron' | 'Apple Orchards' | 'Trainings' | 'Kisan Mela' | 'Labs & Farm' | 'Events';
   url: string;
   date: string;
   description: string;

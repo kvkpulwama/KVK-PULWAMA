@@ -101,7 +101,7 @@ const AnimatedStatValue: React.FC<{ value: string }> = ({ value }) => {
   }, [value]);
 
   return (
-    <span ref={ref} className="text-xl sm:text-2xl font-extrabold text-[#255234] tabular-nums">
+    <span ref={ref} className="text-xl sm:text-2xl font-extrabold section-title tabular-nums">
       {display}
     </span>
   );
@@ -222,29 +222,22 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f8f4eb] text-stone-900 flex flex-col font-sans selection:bg-[#255234] selection:text-white">
-      {/* Top Utility Bar & Trilingual Forest-Green Banner with SKUAST-K + ICAR Logos */}
+    <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col font-sans selection:bg-emerald-600 selection:text-white">
       <Header onNavigateTab={handleNavigateTab} />
-
-      {/* Centered Single-Line Uppercase Navigation Bar (#home, #about, etc.) */}
       <Navbar activeTab={activeTab} onSelectTab={handleNavigateTab} />
 
-      {/* Main Content */}
       <main className="flex-1 w-full">
         {/* #home FRONT PAGE */}
         {activeTab === 'home' && (
           <div>
-            {/* Full-Bleed Scenic Hero Slider with Mountain Ridge Silhouette */}
             <HeroSlider onNavigateTab={handleNavigateTab} />
-
-            {/* Warm Cream Notices Strip */}
             <BreakingTicker onNavigateTab={handleNavigateTab} />
 
-            {/* Institutional Impact Strip + Quick Farmer Services */}
-            <section className="w-full bg-[#f8f4eb] pt-8">
-              <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-5">
-                <div className="bg-white border border-[#e5decb] rounded-xl shadow-xs overflow-hidden">
-                  <div className="h-1 w-full bg-gradient-to-r from-[#255234] via-[#e6b355] to-[#255234]" />
+            {/* Impact Metrics + Quick Farmer Services */}
+            <section className="w-full bg-slate-50 pt-10">
+              <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-6">
+                <div className="glass-card overflow-hidden">
+                  <div className="h-1 w-full bg-gradient-to-r from-emerald-500 to-sky-500" />
                   <div className="px-4 py-5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 text-center">
                     {[
                       { value: siteConfig.farmersTrained, label: 'Farmers Trained' },
@@ -256,62 +249,62 @@ export default function App() {
                     ].map((stat) => (
                       <div
                         key={stat.label}
-                        className="rounded-lg py-2 px-1 hover:bg-[#f8f4eb]/70 transition-colors"
+                        className="rounded-xl py-2 px-1 hover:bg-emerald-50/50 transition-colors"
                       >
                         <AnimatedStatValue value={stat.value} />
-                        <p className="text-xs font-semibold text-stone-600 mt-1">{stat.label}</p>
+                        <p className="text-xs font-medium text-slate-500 mt-1">{stat.label}</p>
                       </div>
                     ))}
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                   {[
                     {
                       title: 'NPK Fertilizer Calculator',
                       subtitle: 'Crop-wise soil test dosage',
                       tab: 'soil-lab' as NavTabId,
-                      icon: <FlaskConical className="w-5 h-5 text-[#255234]" />,
+                      icon: <FlaskConical className="w-5 h-5 text-emerald-600 group-hover:text-white transition-colors" />,
                     },
                     {
                       title: 'Certified Seed & Rootstock',
                       subtitle: 'Check live Malangpora stock',
                       tab: 'custom-hiring' as NavTabId,
-                      icon: <Sprout className="w-5 h-5 text-[#255234]" />,
+                      icon: <Sprout className="w-5 h-5 text-emerald-600 group-hover:text-white transition-colors" />,
                     },
                     {
                       title: 'Farm Machinery Hiring',
                       subtitle: 'Tractors, sprayers & implements',
                       tab: 'custom-hiring' as NavTabId,
-                      icon: <Tractor className="w-5 h-5 text-[#255234]" />,
+                      icon: <Tractor className="w-5 h-5 text-sky-600 group-hover:text-white transition-colors" />,
                     },
                     {
                       title: 'Agromet Weather Advisory',
                       subtitle: 'District Pulwama orchard forecast',
                       tab: 'weather' as NavTabId,
-                      icon: <CloudSun className="w-5 h-5 text-[#255234]" />,
+                      icon: <CloudSun className="w-5 h-5 text-sky-600 group-hover:text-white transition-colors" />,
                     },
                   ].map((service) => (
                     <button
                       key={service.title}
                       type="button"
                       onClick={() => handleNavigateTab(service.tab)}
-                      className="group bg-white hover:bg-[#255234] border border-[#e5decb] hover:border-[#255234] rounded-xl p-4 text-left flex items-center justify-between gap-3 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200"
+                      className="glass-card group p-4 text-left flex items-center justify-between gap-3 hover:border-emerald-400/70 hover:-translate-y-1 transition-all duration-200"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-10 h-10 rounded-lg bg-[#f8f4eb] group-hover:bg-[#e6b355] flex items-center justify-center shrink-0 transition-colors">
+                        <div className="w-10 h-10 rounded-xl bg-emerald-50 group-hover:bg-gradient-to-r group-hover:from-emerald-500 group-hover:to-sky-500 flex items-center justify-center shrink-0 transition-all">
                           {service.icon}
                         </div>
                         <div className="min-w-0">
-                          <div className="text-xs sm:text-sm font-bold text-[#255234] group-hover:text-white truncate transition-colors">
+                          <div className="text-xs sm:text-sm font-bold text-slate-800 group-hover:text-emerald-700 truncate transition-colors">
                             {service.title}
                           </div>
-                          <div className="text-[11px] text-stone-500 group-hover:text-emerald-100 truncate transition-colors">
+                          <div className="text-[11px] text-slate-500 truncate">
                             {service.subtitle}
                           </div>
                         </div>
                       </div>
-                      <ArrowRight className="w-4 h-4 text-stone-400 group-hover:text-[#e6b355] group-hover:translate-x-0.5 shrink-0 transition-all" />
+                      <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-emerald-600 group-hover:translate-x-0.5 shrink-0 transition-all" />
                     </button>
                   ))}
                 </div>
@@ -443,11 +436,11 @@ export default function App() {
 
       {/* Diagnostic Visit / Ask Agro-Scientist Modal */}
       {isAskExpertModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75">
-          <div className="relative max-w-4xl w-full bg-white rounded-lg shadow-2xl overflow-hidden border border-stone-200 max-h-[90vh] overflow-y-auto">
-            <div className="sticky top-0 z-10 bg-[#255234] text-white px-5 py-3.5 flex items-center justify-between">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-xs">
+          <div className="relative max-w-4xl w-full bg-white rounded-2xl shadow-2xl overflow-hidden border border-slate-200 max-h-[90vh] overflow-y-auto">
+            <div className="sticky top-0 z-10 bg-gradient-to-r from-emerald-700 to-sky-700 text-white px-5 py-3.5 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <HelpCircle className="w-5 h-5 text-[#e6b355]" />
+                <HelpCircle className="w-5 h-5 text-emerald-200" />
                 <h3 className="text-sm sm:text-base font-bold">
                   Diagnostic Visit &amp; Ask KVK Pulwama Scientist
                 </h3>

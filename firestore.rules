@@ -40,6 +40,10 @@ service cloud.firestore {
       );
     }
 
+    function isValidStringList(arr, maxLen, itemMaxSize) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= itemMaxSize));
+    }
+
     // --- Validation Blueprints ---
     function isValidSiteConfig(data) {
       return data.keys().hasAll([
@@ -52,7 +56,11 @@ service cloud.firestore {
       data.keys().hasOnly([
         'shortName', 'narsStatement', 'headName', 'headRole', 'headMessage',
         'headImage', 'headVideoUrl',
-        'aboutGenesis', 'phone', 'mobile', 'email', 'address', 'hours',
+        'aboutGenesis', 'aboutHeaderDesc', 'aboutSecondPara',
+        'agroClimaticZone', 'districtArea', 'districtAltitude',
+        'districtRainfall', 'districtSoils', 'districtCrops',
+        'phone', 'mobile', 'email', 'altEmail', 'tollFree', 'address', 'hours',
+        'soilSampleHours', 'campusLocationNote', 'routeNote', 'mapsUrl',
         'farmersTrained', 'fldConducted', 'soilSamplesTested',
         'seedSuppliedQuintals', 'villagesAdopted', 'extensionActivities',
         'updatedBy', 'updatedAt'
@@ -65,11 +73,25 @@ service cloud.firestore {
       (!('headImage' in data) || (data.headImage is string && data.headImage.size() <= 800000)) &&
       (!('headVideoUrl' in data) || (data.headVideoUrl is string && data.headVideoUrl.size() <= 500)) &&
       data.aboutGenesis is string && data.aboutGenesis.size() >= 10 && data.aboutGenesis.size() <= 2000 &&
+      (!('aboutHeaderDesc' in data) || (data.aboutHeaderDesc is string && data.aboutHeaderDesc.size() <= 1000)) &&
+      (!('aboutSecondPara' in data) || (data.aboutSecondPara is string && data.aboutSecondPara.size() <= 1500)) &&
+      (!('agroClimaticZone' in data) || (data.agroClimaticZone is string && data.agroClimaticZone.size() <= 180)) &&
+      (!('districtArea' in data) || (data.districtArea is string && data.districtArea.size() <= 80)) &&
+      (!('districtAltitude' in data) || (data.districtAltitude is string && data.districtAltitude.size() <= 80)) &&
+      (!('districtRainfall' in data) || (data.districtRainfall is string && data.districtRainfall.size() <= 80)) &&
+      (!('districtSoils' in data) || (data.districtSoils is string && data.districtSoils.size() <= 200)) &&
+      (!('districtCrops' in data) || (data.districtCrops is string && data.districtCrops.size() <= 400)) &&
       data.phone is string && data.phone.size() >= 5 && data.phone.size() <= 40 &&
       data.mobile is string && data.mobile.size() >= 5 && data.mobile.size() <= 40 &&
       data.email is string && data.email.size() >= 5 && data.email.size() <= 120 &&
+      (!('altEmail' in data) || (data.altEmail is string && data.altEmail.size() <= 120)) &&
+      (!('tollFree' in data) || (data.tollFree is string && data.tollFree.size() <= 80)) &&
       data.address is string && data.address.size() >= 5 && data.address.size() <= 300 &&
       data.hours is string && data.hours.size() >= 5 && data.hours.size() <= 160 &&
+      (!('soilSampleHours' in data) || (data.soilSampleHours is string && data.soilSampleHours.size() <= 160)) &&
+      (!('campusLocationNote' in data) || (data.campusLocationNote is string && data.campusLocationNote.size() <= 300)) &&
+      (!('routeNote' in data) || (data.routeNote is string && data.routeNote.size() <= 300)) &&
+      (!('mapsUrl' in data) || (data.mapsUrl is string && data.mapsUrl.size() <= 300)) &&
       data.farmersTrained is string && data.farmersTrained.size() >= 1 && data.farmersTrained.size() <= 30 &&
       data.fldConducted is string && data.fldConducted.size() >= 1 && data.fldConducted.size() <= 30 &&
       data.soilSamplesTested is string && data.soilSamplesTested.size() >= 1 && data.soilSamplesTested.size() <= 30 &&
@@ -97,6 +119,31 @@ service cloud.firestore {
       data.alt is string && data.alt.size() <= 200 &&
       (!('imageFit' in data) || data.imageFit in ['auto', 'cover', 'contain']) &&
       data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 1000 &&
+      data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidFrontCard(data) {
+      return data.keys().hasAll([
+        'title', 'description', 'image', 'alt', 'ctaLabel',
+        'actionType', 'targetTab', 'isPhone', 'sortOrder',
+        'authorId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'title', 'description', 'image', 'alt', 'ctaLabel',
+        'actionType', 'targetTab', 'isPhone', 'sortOrder',
+        'authorId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.title is string && data.title.size() >= 2 && data.title.size() <= 100 &&
+      data.description is string && data.description.size() >= 5 && data.description.size() <= 400 &&
+      data.image is string && data.image.size() <= 800000 &&
+      data.alt is string && data.alt.size() <= 200 &&
+      data.ctaLabel is string && data.ctaLabel.size() >= 1 && data.ctaLabel.size() <= 50 &&
+      data.actionType in ['tab', 'ask-expert'] &&
+      data.targetTab is string && data.targetTab.size() <= 40 &&
+      data.isPhone is bool &&
+      data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 100 &&
       data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
       data.createdAt is timestamp &&
       data.updatedAt is timestamp && data.updatedAt == request.time;
@@ -160,6 +207,299 @@ service cloud.firestore {
       data.updatedAt is timestamp && data.updatedAt == request.time;
     }
 
+    function isValidInfoCard(data) {
+      return data.keys().hasAll([
+        'section', 'badge', 'title', 'value', 'description',
+        'sortOrder', 'authorId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'section', 'badge', 'title', 'value', 'description',
+        'sortOrder', 'authorId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.section in [
+        'about-mandate', 'about-facility', 'activity-stat',
+        'activity-extension', 'activity-flagship'
+      ] &&
+      data.badge is string && data.badge.size() <= 60 &&
+      data.title is string && data.title.size() >= 2 && data.title.size() <= 160 &&
+      data.value is string && data.value.size() <= 60 &&
+      data.description is string && data.description.size() >= 5 && data.description.size() <= 800 &&
+      data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 500 &&
+      data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidLeader(data) {
+      return data.keys().hasAll([
+        'name', 'role', 'subtitle', 'message', 'photo', 'initials',
+        'sortOrder', 'authorId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'name', 'role', 'subtitle', 'message', 'photo', 'initials',
+        'sortOrder', 'authorId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+      data.role is string && data.role.size() >= 2 && data.role.size() <= 150 &&
+      data.subtitle is string && data.subtitle.size() >= 2 && data.subtitle.size() <= 200 &&
+      data.message is string && data.message.size() >= 5 && data.message.size() <= 1000 &&
+      data.photo is string && data.photo.size() <= 800000 &&
+      data.initials is string && data.initials.size() >= 1 && data.initials.size() <= 8 &&
+      data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 100 &&
+      data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidThrustArea(data) {
+      return data.keys().hasAll([
+        'title', 'subtitle', 'badge', 'image', 'description', 'points',
+        'impactStat', 'sortOrder', 'authorId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'title', 'subtitle', 'badge', 'image', 'description', 'points',
+        'impactStat', 'sortOrder', 'authorId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.title is string && data.title.size() >= 2 && data.title.size() <= 160 &&
+      data.subtitle is string && data.subtitle.size() >= 2 && data.subtitle.size() <= 180 &&
+      data.badge is string && data.badge.size() >= 1 && data.badge.size() <= 80 &&
+      data.image is string && data.image.size() <= 800000 &&
+      data.description is string && data.description.size() >= 5 && data.description.size() <= 1000 &&
+      isValidStringList(data.points, 15, 400) &&
+      data.impactStat is string && data.impactStat.size() >= 2 && data.impactStat.size() <= 300 &&
+      data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 100 &&
+      data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidOftDemo(data) {
+      return data.keys().hasAll([
+        'category', 'title', 'description', 'result',
+        'sortOrder', 'authorId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'category', 'title', 'description', 'result',
+        'sortOrder', 'authorId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.category is string && data.category.size() >= 2 && data.category.size() <= 80 &&
+      data.title is string && data.title.size() >= 3 && data.title.size() <= 200 &&
+      data.description is string && data.description.size() >= 5 && data.description.size() <= 800 &&
+      data.result is string && data.result.size() >= 5 && data.result.size() <= 500 &&
+      data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 200 &&
+      data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidFldDemo(data) {
+      return data.keys().hasAll([
+        'crop', 'technology', 'coverage', 'demoYield', 'checkYield',
+        'percentIncrease', 'sortOrder', 'authorId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'crop', 'technology', 'coverage', 'demoYield', 'checkYield',
+        'percentIncrease', 'sortOrder', 'authorId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.crop is string && data.crop.size() >= 2 && data.crop.size() <= 100 &&
+      data.technology is string && data.technology.size() >= 2 && data.technology.size() <= 250 &&
+      data.coverage is string && data.coverage.size() >= 2 && data.coverage.size() <= 120 &&
+      data.demoYield is string && data.demoYield.size() >= 1 && data.demoYield.size() <= 60 &&
+      data.checkYield is string && data.checkYield.size() >= 1 && data.checkYield.size() <= 60 &&
+      data.percentIncrease is string && data.percentIncrease.size() >= 1 && data.percentIncrease.size() <= 40 &&
+      data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 200 &&
+      data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidTrainingItem(data) {
+      return data.keys().hasAll([
+        'title', 'category', 'startDate', 'endDate', 'duration', 'venue',
+        'coordinator', 'totalSeats', 'availableSeats', 'eligibility',
+        'status', 'sortOrder', 'authorId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'title', 'category', 'startDate', 'endDate', 'duration', 'venue',
+        'coordinator', 'totalSeats', 'availableSeats', 'eligibility',
+        'status', 'sortOrder', 'authorId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.title is string && data.title.size() >= 3 && data.title.size() <= 220 &&
+      data.category in ['Farmers', 'Rural Youth', 'Extension Personnel', 'Women SHG'] &&
+      data.startDate is string && data.startDate.size() >= 2 && data.startDate.size() <= 60 &&
+      data.endDate is string && data.endDate.size() >= 2 && data.endDate.size() <= 60 &&
+      data.duration is string && data.duration.size() >= 2 && data.duration.size() <= 60 &&
+      data.venue is string && data.venue.size() >= 2 && data.venue.size() <= 180 &&
+      data.coordinator is string && data.coordinator.size() >= 2 && data.coordinator.size() <= 120 &&
+      data.totalSeats is number && data.totalSeats >= 1 && data.totalSeats <= 500 &&
+      data.availableSeats is number && data.availableSeats >= 0 && data.availableSeats <= 500 &&
+      data.eligibility is string && data.eligibility.size() >= 2 && data.eligibility.size() <= 250 &&
+      data.status in ['Open', 'Filling Fast', 'Closed'] &&
+      data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 200 &&
+      data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidSuccessStory(data) {
+      return data.keys().hasAll([
+        'farmerName', 'village', 'enterprise', 'innovation',
+        'annualIncomeBefore', 'annualIncomeAfter', 'impact', 'image',
+        'sortOrder', 'authorId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'farmerName', 'village', 'enterprise', 'innovation',
+        'annualIncomeBefore', 'annualIncomeAfter', 'impact', 'image',
+        'sortOrder', 'authorId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.farmerName is string && data.farmerName.size() >= 2 && data.farmerName.size() <= 120 &&
+      data.village is string && data.village.size() >= 2 && data.village.size() <= 120 &&
+      data.enterprise is string && data.enterprise.size() >= 2 && data.enterprise.size() <= 200 &&
+      data.innovation is string && data.innovation.size() >= 5 && data.innovation.size() <= 800 &&
+      data.annualIncomeBefore is string && data.annualIncomeBefore.size() >= 1 && data.annualIncomeBefore.size() <= 80 &&
+      data.annualIncomeAfter is string && data.annualIncomeAfter.size() >= 1 && data.annualIncomeAfter.size() <= 80 &&
+      data.impact is string && data.impact.size() >= 5 && data.impact.size() <= 600 &&
+      data.image is string && data.image.size() <= 800000 &&
+      data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 200 &&
+      data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidMachineryItem(data) {
+      return data.keys().hasAll([
+        'name', 'model', 'rate', 'availability', 'purpose',
+        'sortOrder', 'authorId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'name', 'model', 'rate', 'availability', 'purpose',
+        'sortOrder', 'authorId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.name is string && data.name.size() >= 2 && data.name.size() <= 160 &&
+      data.model is string && data.model.size() >= 2 && data.model.size() <= 120 &&
+      data.rate is string && data.rate.size() >= 1 && data.rate.size() <= 60 &&
+      data.availability in ['Available', 'Booked'] &&
+      data.purpose is string && data.purpose.size() >= 5 && data.purpose.size() <= 400 &&
+      data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 200 &&
+      data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidStaffProfile(data) {
+      return data.keys().hasAll([
+        'name', 'designation', 'discipline', 'qualification', 'email',
+        'phone', 'photoUrl', 'specialization', 'sortOrder',
+        'authorId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'name', 'designation', 'discipline', 'qualification', 'email',
+        'phone', 'photoUrl', 'specialization', 'sortOrder',
+        'authorId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+      data.designation is string && data.designation.size() >= 2 && data.designation.size() <= 140 &&
+      data.discipline is string && data.discipline.size() >= 2 && data.discipline.size() <= 140 &&
+      data.qualification is string && data.qualification.size() >= 2 && data.qualification.size() <= 120 &&
+      data.email is string && data.email.size() >= 5 && data.email.size() <= 120 &&
+      data.phone is string && data.phone.size() <= 40 &&
+      data.photoUrl is string && data.photoUrl.size() <= 800000 &&
+      data.specialization is string && data.specialization.size() >= 3 && data.specialization.size() <= 500 &&
+      data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 200 &&
+      data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidPublicationItem(data) {
+      return data.keys().hasAll([
+        'title', 'date', 'category', 'summary', 'highlights',
+        'sortOrder', 'authorId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'title', 'date', 'category', 'summary', 'highlights',
+        'sortOrder', 'authorId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.title is string && data.title.size() >= 3 && data.title.size() <= 220 &&
+      data.date is string && data.date.size() >= 2 && data.date.size() <= 80 &&
+      data.category is string && data.category.size() >= 2 && data.category.size() <= 80 &&
+      data.summary is string && data.summary.size() >= 5 && data.summary.size() <= 1200 &&
+      isValidStringList(data.highlights, 15, 350) &&
+      data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 200 &&
+      data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidGalleryEntry(data) {
+      return data.keys().hasAll([
+        'title', 'category', 'url', 'date', 'description',
+        'sortOrder', 'authorId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'title', 'category', 'url', 'date', 'description',
+        'sortOrder', 'authorId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.title is string && data.title.size() >= 2 && data.title.size() <= 180 &&
+      data.category in ['Saffron', 'Apple Orchards', 'Trainings', 'Kisan Mela', 'Labs & Farm', 'Events'] &&
+      data.url is string && data.url.size() >= 5 && data.url.size() <= 800000 &&
+      data.date is string && data.date.size() >= 2 && data.date.size() <= 80 &&
+      data.description is string && data.description.size() <= 500 &&
+      data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 500 &&
+      data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidWeatherBulletin(data) {
+      return data.keys().hasAll([
+        'bulletinNo', 'title', 'issueDate', 'validUntil',
+        'tempRange', 'humidity', 'rainfallChance', 'windVelocity',
+        'tempNote', 'humidityNote', 'rainfallNote', 'windNote',
+        'summary', 'updatedBy', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'bulletinNo', 'title', 'issueDate', 'validUntil',
+        'tempRange', 'humidity', 'rainfallChance', 'windVelocity',
+        'tempNote', 'humidityNote', 'rainfallNote', 'windNote',
+        'summary', 'updatedBy', 'updatedAt'
+      ]) &&
+      data.bulletinNo is string && data.bulletinNo.size() >= 2 && data.bulletinNo.size() <= 80 &&
+      data.title is string && data.title.size() >= 3 && data.title.size() <= 180 &&
+      data.issueDate is string && data.issueDate.size() >= 2 && data.issueDate.size() <= 60 &&
+      data.validUntil is string && data.validUntil.size() >= 2 && data.validUntil.size() <= 60 &&
+      data.tempRange is string && data.tempRange.size() >= 2 && data.tempRange.size() <= 60 &&
+      data.humidity is string && data.humidity.size() >= 2 && data.humidity.size() <= 60 &&
+      data.rainfallChance is string && data.rainfallChance.size() >= 2 && data.rainfallChance.size() <= 60 &&
+      data.windVelocity is string && data.windVelocity.size() >= 2 && data.windVelocity.size() <= 60 &&
+      data.tempNote is string && data.tempNote.size() <= 60 &&
+      data.humidityNote is string && data.humidityNote.size() <= 60 &&
+      data.rainfallNote is string && data.rainfallNote.size() <= 60 &&
+      data.windNote is string && data.windNote.size() <= 60 &&
+      data.summary is string && data.summary.size() >= 5 && data.summary.size() <= 1500 &&
+      data.updatedBy is string && data.updatedBy == request.auth.uid &&
+      data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidWeatherCrop(data) {
+      return data.keys().hasAll([
+        'crop', 'stage', 'advisory', 'preventiveMeasure',
+        'sortOrder', 'authorId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'crop', 'stage', 'advisory', 'preventiveMeasure',
+        'sortOrder', 'authorId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.crop is string && data.crop.size() >= 2 && data.crop.size() <= 120 &&
+      data.stage is string && data.stage.size() >= 2 && data.stage.size() <= 140 &&
+      data.advisory is string && data.advisory.size() >= 5 && data.advisory.size() <= 1500 &&
+      data.preventiveMeasure is string && data.preventiveMeasure.size() >= 5 && data.preventiveMeasure.size() <= 800 &&
+      data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 100 &&
+      data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
     function isValidAdminUser(data) {
       return data.keys().hasAll(['email', 'displayName', 'role', 'addedBy', 'createdAt']) &&
       data.keys().hasOnly(['email', 'displayName', 'role', 'addedBy', 'createdAt']) &&
@@ -168,31 +508,6 @@ service cloud.firestore {
       data.role == 'admin' &&
       data.addedBy is string && data.addedBy == request.auth.uid &&
       data.createdAt is timestamp && data.createdAt == request.time;
-    }
-
-    function isValidFrontCard(data) {
-      return data.keys().hasAll([
-        'title', 'description', 'image', 'alt', 'ctaLabel',
-        'actionType', 'targetTab', 'isPhone', 'sortOrder',
-        'authorId', 'createdAt', 'updatedAt'
-      ]) &&
-      data.keys().hasOnly([
-        'title', 'description', 'image', 'alt', 'ctaLabel',
-        'actionType', 'targetTab', 'isPhone', 'sortOrder',
-        'authorId', 'createdAt', 'updatedAt'
-      ]) &&
-      data.title is string && data.title.size() >= 2 && data.title.size() <= 100 &&
-      data.description is string && data.description.size() >= 5 && data.description.size() <= 400 &&
-      data.image is string && data.image.size() <= 800000 &&
-      data.alt is string && data.alt.size() <= 200 &&
-      data.ctaLabel is string && data.ctaLabel.size() >= 1 && data.ctaLabel.size() <= 50 &&
-      data.actionType in ['tab', 'ask-expert'] &&
-      data.targetTab is string && data.targetTab.size() <= 40 &&
-      data.isPhone is bool &&
-      data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 100 &&
-      data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
-      data.createdAt is timestamp &&
-      data.updatedAt is timestamp && data.updatedAt == request.time;
     }
 
     // --- Collection Rules ---
@@ -206,7 +521,11 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'shortName', 'narsStatement', 'headName', 'headRole', 'headMessage',
           'headImage', 'headVideoUrl',
-          'aboutGenesis', 'phone', 'mobile', 'email', 'address', 'hours',
+          'aboutGenesis', 'aboutHeaderDesc', 'aboutSecondPara',
+          'agroClimaticZone', 'districtArea', 'districtAltitude',
+          'districtRainfall', 'districtSoils', 'districtCrops',
+          'phone', 'mobile', 'email', 'altEmail', 'tollFree', 'address', 'hours',
+          'soilSampleHours', 'campusLocationNote', 'routeNote', 'mapsUrl',
           'farmersTrained', 'fldConducted', 'soilSamplesTested',
           'seedSuppliedQuintals', 'villagesAdopted', 'extensionActivities',
           'updatedBy', 'updatedAt'
@@ -231,7 +550,7 @@ service cloud.firestore {
       allow delete: if isValidId(slideId) && isAdmin();
     }
 
-    // 2b. FrontCards (Public read, Admin write)
+    // 3. FrontCards (Public read, Admin write)
     match /frontCards/{cardId} {
       allow get: if isValidId(cardId);
       allow list: if true;
@@ -248,7 +567,7 @@ service cloud.firestore {
       allow delete: if isValidId(cardId) && isAdmin();
     }
 
-    // 3. MajorEvents (Public read, Admin write)
+    // 4. MajorEvents (Public read, Admin write)
     match /events/{eventId} {
       allow get: if isValidId(eventId);
       allow list: if true;
@@ -265,7 +584,7 @@ service cloud.firestore {
       allow delete: if isValidId(eventId) && isAdmin();
     }
 
-    // 4. Notices (Public read, Admin write)
+    // 5. Notices (Public read, Admin write)
     match /notices/{noticeId} {
       allow get: if isValidId(noticeId);
       allow list: if true;
@@ -281,7 +600,7 @@ service cloud.firestore {
       allow delete: if isValidId(noticeId) && isAdmin();
     }
 
-    // 5. SeedStock (Public read, Admin write)
+    // 6. SeedStock (Public read, Admin write)
     match /seedStock/{seedId} {
       allow get: if isValidId(seedId);
       allow list: if true;
@@ -298,7 +617,221 @@ service cloud.firestore {
       allow delete: if isValidId(seedId) && isAdmin();
     }
 
-    // 6. Admins Registry (Strict PII protection: Owner get or Admin read/write only)
+    // 7. InfoCards (About mandates/facilities & Activity stats/extension/flagships)
+    match /infoCards/{cardId} {
+      allow get: if isValidId(cardId);
+      allow list: if true;
+      allow create: if isValidId(cardId) && isAdmin() && isValidInfoCard(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(cardId) && isAdmin() && isValidInfoCard(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'section', 'badge', 'title', 'value', 'description', 'sortOrder', 'updatedAt'
+        ]);
+      allow delete: if isValidId(cardId) && isAdmin();
+    }
+
+    // 8. Leaders (Leadership page profiles)
+    match /leaders/{leaderId} {
+      allow get: if isValidId(leaderId);
+      allow list: if true;
+      allow create: if isValidId(leaderId) && isAdmin() && isValidLeader(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(leaderId) && isAdmin() && isValidLeader(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'role', 'subtitle', 'message', 'photo', 'initials', 'sortOrder', 'updatedAt'
+        ]);
+      allow delete: if isValidId(leaderId) && isAdmin();
+    }
+
+    // 9. ThrustAreas (About page thrust areas)
+    match /thrustAreas/{areaId} {
+      allow get: if isValidId(areaId);
+      allow list: if true;
+      allow create: if isValidId(areaId) && isAdmin() && isValidThrustArea(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(areaId) && isAdmin() && isValidThrustArea(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'subtitle', 'badge', 'image', 'description',
+          'points', 'impactStat', 'sortOrder', 'updatedAt'
+        ]);
+      allow delete: if isValidId(areaId) && isAdmin();
+    }
+
+    // 10. OftDemos (OFT page trials)
+    match /oftDemos/{oftId} {
+      allow get: if isValidId(oftId);
+      allow list: if true;
+      allow create: if isValidId(oftId) && isAdmin() && isValidOftDemo(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(oftId) && isAdmin() && isValidOftDemo(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'category', 'title', 'description', 'result', 'sortOrder', 'updatedAt'
+        ]);
+      allow delete: if isValidId(oftId) && isAdmin();
+    }
+
+    // 11. FldDemos (FLD page comparison table)
+    match /fldDemos/{fldId} {
+      allow get: if isValidId(fldId);
+      allow list: if true;
+      allow create: if isValidId(fldId) && isAdmin() && isValidFldDemo(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(fldId) && isAdmin() && isValidFldDemo(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'crop', 'technology', 'coverage', 'demoYield',
+          'checkYield', 'percentIncrease', 'sortOrder', 'updatedAt'
+        ]);
+      allow delete: if isValidId(fldId) && isAdmin();
+    }
+
+    // 12. Trainings (Activities page vocational courses)
+    match /trainings/{trainingId} {
+      allow get: if isValidId(trainingId);
+      allow list: if true;
+      allow create: if isValidId(trainingId) && isAdmin() && isValidTrainingItem(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(trainingId) && isAdmin() && isValidTrainingItem(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'category', 'startDate', 'endDate', 'duration', 'venue',
+          'coordinator', 'totalSeats', 'availableSeats', 'eligibility',
+          'status', 'sortOrder', 'updatedAt'
+        ]);
+      allow delete: if isValidId(trainingId) && isAdmin();
+    }
+
+    // 13. SuccessStories (FLD & Events pages farmer stories)
+    match /successStories/{storyId} {
+      allow get: if isValidId(storyId);
+      allow list: if true;
+      allow create: if isValidId(storyId) && isAdmin() && isValidSuccessStory(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(storyId) && isAdmin() && isValidSuccessStory(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'farmerName', 'village', 'enterprise', 'innovation',
+          'annualIncomeBefore', 'annualIncomeAfter', 'impact', 'image',
+          'sortOrder', 'updatedAt'
+        ]);
+      allow delete: if isValidId(storyId) && isAdmin();
+    }
+
+    // 14. Machinery (Custom Hiring Centre equipment)
+    match /machinery/{itemId} {
+      allow get: if isValidId(itemId);
+      allow list: if true;
+      allow create: if isValidId(itemId) && isAdmin() && isValidMachineryItem(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(itemId) && isAdmin() && isValidMachineryItem(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'model', 'rate', 'availability', 'purpose', 'sortOrder', 'updatedAt'
+        ]);
+      allow delete: if isValidId(itemId) && isAdmin();
+    }
+
+    // 15. StaffMembers (Team & Contact pages faculty directory)
+    match /staffMembers/{staffId} {
+      allow get: if isValidId(staffId);
+      allow list: if true;
+      allow create: if isValidId(staffId) && isAdmin() && isValidStaffProfile(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(staffId) && isAdmin() && isValidStaffProfile(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'designation', 'discipline', 'qualification', 'email',
+          'phone', 'photoUrl', 'specialization', 'sortOrder', 'updatedAt'
+        ]);
+      allow delete: if isValidId(staffId) && isAdmin();
+    }
+
+    // 16. Publications (Publications page SAC/APR/Action plans)
+    match /publications/{pubId} {
+      allow get: if isValidId(pubId);
+      allow list: if true;
+      allow create: if isValidId(pubId) && isAdmin() && isValidPublicationItem(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(pubId) && isAdmin() && isValidPublicationItem(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'date', 'category', 'summary', 'highlights', 'sortOrder', 'updatedAt'
+        ]);
+      allow delete: if isValidId(pubId) && isAdmin();
+    }
+
+    // 17. GalleryItems (Gallery page photos)
+    match /galleryItems/{galleryId} {
+      allow get: if isValidId(galleryId);
+      allow list: if true;
+      allow create: if isValidId(galleryId) && isAdmin() && isValidGalleryEntry(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(galleryId) && isAdmin() && isValidGalleryEntry(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'category', 'url', 'date', 'description', 'sortOrder', 'updatedAt'
+        ]);
+      allow delete: if isValidId(galleryId) && isAdmin();
+    }
+
+    // 18. WeatherAdvisory (Weather page bulletin & metrics)
+    match /weatherAdvisory/{docId} {
+      allow get: if isValidId(docId);
+      allow list: if true;
+      allow create: if isValidId(docId) && isAdmin() && isValidWeatherBulletin(incoming());
+      allow update: if isValidId(docId) && isAdmin() && isValidWeatherBulletin(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'bulletinNo', 'title', 'issueDate', 'validUntil',
+          'tempRange', 'humidity', 'rainfallChance', 'windVelocity',
+          'tempNote', 'humidityNote', 'rainfallNote', 'windNote',
+          'summary', 'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isValidId(docId) && isAdmin();
+    }
+
+    // 19. WeatherCrops (Weather page crop-wise advisories)
+    match /weatherCrops/{cropId} {
+      allow get: if isValidId(cropId);
+      allow list: if true;
+      allow create: if isValidId(cropId) && isAdmin() && isValidWeatherCrop(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(cropId) && isAdmin() && isValidWeatherCrop(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'crop', 'stage', 'advisory', 'preventiveMeasure', 'sortOrder', 'updatedAt'
+        ]);
+      allow delete: if isValidId(cropId) && isAdmin();
+    }
+
+    // 20. Admins Registry (Strict PII protection: Owner get or Admin read/write only)
     match /admins/{adminUid} {
       allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
       allow list: if isAdmin();
