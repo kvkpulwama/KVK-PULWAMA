@@ -9,9 +9,45 @@ import {
   Building,
   Navigation,
   ExternalLink,
+  AlertTriangle,
 } from 'lucide-react';
+import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { db, isQuotaExceededError } from '../firebase';
 import { PULWAMA_TEHSILS } from '../data/kvkData';
 import { useKvkCms } from '../context/KvkCmsContext';
+
+const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+function buildMailtoHref(
+  recipient: string,
+  data: { name: string; phone: string; email: string; tehsil: string; subject: string; message: string },
+  refId?: string
+): string {
+  const cleanRecipient = recipient.trim() || 'pcpulwama@gmail.com';
+  const mailSubject = `[KVK Inquiry${refId ? ` #${refId}` : ''}] ${data.subject.trim()}`;
+  const mailBody = [
+    `Name: ${data.name.trim()}`,
+    `Mobile: ${data.phone.trim()}`,
+    data.email.trim() ? `Email: ${data.email.trim()}` : null,
+    `Tehsil: ${data.tehsil.trim()}`,
+    refId ? `Reference ID: ${refId}` : null,
+    '',
+    data.message.trim(),
+  ]
+    .filter((line): line is string => line !== null)
+    .join('\n');
+  return `mailto:${encodeURIComponent(cleanRecipient)}?subject=${encodeURIComponent(
+    mailSubject
+  )}&body=${encodeURIComponent(mailBody)}`;
+}
+
+function generateInquiryId(): string {
+  const rand =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID().replace(/-/g, '').slice(0, 8)
+      : Math.random().toString(36).slice(2, 10);
+  return `inq-${Date.now()}-${rand}`;
+}
 
 export const ContactSection: React.FC = () => {
   const { siteConfig } = useKvkCms();
@@ -23,12 +59,70 @@ export const ContactSection: React.FC = () => {
     subject: '',
     message: '',
   });
-  const [isSubmitted, setIsSubmitted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submittedRef, setSubmittedRef] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.name || !formData.phone) return;
-    setIsSubmitted(true);
+    setSubmitError(null);
+
+    const name = formData.name.trim().slice(0, 120);
+    const phone = formData.phone.trim().slice(0, 40);
+    const email = formData.email.trim().slice(0, 120);
+    const tehsil = (formData.tehsil || PULWAMA_TEHSILS[0]).trim().slice(0, 80);
+    const subject = formData.subject.trim().slice(0, 180);
+    const message = formData.message.trim().slice(0, 2000);
+
+    if (name.length < 2) {
+      setSubmitError('Please enter your full name (at least 2 characters).');
+      return;
+    }
+    if (phone.length < 5) {
+      setSubmitError('Please enter a valid mobile or phone number.');
+      return;
+    }
+    if (email.length > 0 && !EMAIL_PATTERN.test(email)) {
+      setSubmitError('Please enter a valid email address or leave the email field blank.');
+      return;
+    }
+    if (subject.length < 2) {
+      setSubmitError('Please enter a subject for your inquiry.');
+      return;
+    }
+    if (message.length < 5) {
+      setSubmitError('Please write a brief message or feedback (at least 5 characters).');
+      return;
+    }
+
+    const inquiryId = generateInquiryId();
+    setIsSubmitting(true);
+    try {
+      await setDoc(doc(db, 'inquiries', inquiryId), {
+        name,
+        phone,
+        email,
+        tehsil,
+        subject,
+        message,
+        status: 'New',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      setSubmittedRef(inquiryId);
+    } catch (err) {
+      if (isQuotaExceededError(err)) {
+        setSubmitError(
+          `Our online correspondence register has temporarily reached its daily database limit. Please send your inquiry directly to ${siteConfig.email} using the button below.`
+        );
+      } else {
+        setSubmitError(
+          `Could not submit your inquiry right now. Please try again or email ${siteConfig.email} directly.`
+        );
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -155,39 +249,68 @@ export const ContactSection: React.FC = () => {
               Send an Official Inquiry or Feedback
             </h4>
             <p className="text-xs text-slate-500 mt-0.5">
-              Direct message forwarded to the Programme Coordinator&apos;s secretariat.
+              Saved directly to the KVK Pulwama correspondence register for review by the office.
             </p>
           </div>
 
-          {isSubmitted ? (
+          {submittedRef ? (
             <div className="p-6 rounded-2xl bg-emerald-50/90 border border-emerald-200 text-center space-y-3">
               <CheckCircle className="w-12 h-12 text-emerald-600 mx-auto" />
               <h5 className="text-base font-bold text-slate-900">
-                Message Sent Successfully!
+                Inquiry Recorded Successfully!
               </h5>
-              <p className="text-xs text-slate-600 max-w-sm mx-auto">
-                Thank you, <strong>{formData.name}</strong>. Your message has been logged in our KVK Pulwama correspondence register. An official response will be sent to your mobile or email.
+              <p className="text-xs text-slate-600 max-w-sm mx-auto leading-relaxed">
+                Thank you, <strong>{formData.name.trim()}</strong>. Your message has been saved in the KVK Pulwama official correspondence register for review by the Programme Coordinator&apos;s office.
               </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsSubmitted(false);
-                  setFormData({
-                    name: '',
-                    phone: '',
-                    email: '',
-                    tehsil: PULWAMA_TEHSILS[0],
-                    subject: '',
-                    message: '',
-                  });
-                }}
-                className="px-4 py-2 text-xs font-semibold bg-gradient-to-r from-emerald-600 to-sky-600 text-white rounded-xl hover:from-emerald-500 hover:to-sky-500 transition-all"
-              >
-                Send Another Message
-              </button>
+              <div className="inline-block px-3 py-1 rounded-lg bg-white border border-emerald-200 text-[11px] font-semibold text-emerald-900">
+                Reference ID: <span className="font-mono">{submittedRef}</span>
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+                <a
+                  href={buildMailtoHref(siteConfig.email, formData, submittedRef)}
+                  className="px-4 py-2 text-xs font-semibold bg-white border border-emerald-300 text-emerald-800 rounded-xl hover:bg-emerald-100/70 transition-all inline-flex items-center gap-1.5"
+                >
+                  <Mail className="w-3.5 h-3.5" />
+                  <span>Also Email Copy</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSubmittedRef(null);
+                    setSubmitError(null);
+                    setFormData({
+                      name: '',
+                      phone: '',
+                      email: '',
+                      tehsil: PULWAMA_TEHSILS[0],
+                      subject: '',
+                      message: '',
+                    });
+                  }}
+                  className="px-4 py-2 text-xs font-semibold bg-gradient-to-r from-emerald-600 to-sky-600 text-white rounded-xl hover:from-emerald-500 hover:to-sky-500 transition-all"
+                >
+                  Send Another Message
+                </button>
+              </div>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-3 text-xs sm:text-sm">
+              {submitError && (
+                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-900 space-y-2">
+                  <div className="flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                    <span>{submitError}</span>
+                  </div>
+                  <a
+                    href={buildMailtoHref(siteConfig.email, formData)}
+                    className="inline-flex items-center gap-1.5 font-semibold text-red-800 underline hover:text-red-950"
+                  >
+                    <Mail className="w-3.5 h-3.5" />
+                    <span>Send via Email App to {siteConfig.email}</span>
+                  </a>
+                </div>
+              )}
+
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Full Name *
@@ -195,6 +318,8 @@ export const ContactSection: React.FC = () => {
                 <input
                   type="text"
                   required
+                  minLength={2}
+                  maxLength={120}
                   placeholder="e.g. Tariq Ahmad"
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
@@ -210,6 +335,8 @@ export const ContactSection: React.FC = () => {
                   <input
                     type="tel"
                     required
+                    minLength={5}
+                    maxLength={40}
                     placeholder="9419XXXXXX"
                     value={formData.phone}
                     onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
@@ -223,6 +350,7 @@ export const ContactSection: React.FC = () => {
                   </label>
                   <input
                     type="email"
+                    maxLength={120}
                     placeholder="name@example.com"
                     value={formData.email}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
@@ -254,6 +382,8 @@ export const ContactSection: React.FC = () => {
                   <input
                     type="text"
                     required
+                    minLength={2}
+                    maxLength={180}
                     placeholder="e.g. Saffron Corm availability / Soil testing"
                     value={formData.subject}
                     onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
@@ -269,6 +399,8 @@ export const ContactSection: React.FC = () => {
                 <textarea
                   rows={4}
                   required
+                  minLength={5}
+                  maxLength={2000}
                   placeholder="Write your query or feedback here..."
                   value={formData.message}
                   onChange={(e) => setFormData({ ...formData, message: e.target.value })}
@@ -278,10 +410,11 @@ export const ContactSection: React.FC = () => {
 
               <button
                 type="submit"
-                className="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-sky-600 hover:from-emerald-500 hover:to-sky-500 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-sm"
+                disabled={isSubmitting}
+                className="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-sky-600 hover:from-emerald-500 hover:to-sky-500 disabled:opacity-60 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-sm"
               >
                 <Send className="w-4 h-4" />
-                <span>Submit Official Inquiry</span>
+                <span>{isSubmitting ? 'Submitting Inquiry...' : 'Submit Official Inquiry'}</span>
               </button>
             </form>
           )}

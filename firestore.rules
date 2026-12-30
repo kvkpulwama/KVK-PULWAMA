@@ -511,6 +511,26 @@ service cloud.firestore {
       data.createdAt is timestamp && data.createdAt == request.time;
     }
 
+    function isValidInquiry(data) {
+      return data.keys().hasAll([
+        'name', 'phone', 'email', 'tehsil', 'subject', 'message', 'status', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'name', 'phone', 'email', 'tehsil', 'subject', 'message', 'status', 'adminNote', 'createdAt', 'updatedAt'
+      ]) &&
+      data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+      data.phone is string && data.phone.size() >= 5 && data.phone.size() <= 40 &&
+      data.email is string && data.email.size() <= 120 &&
+      (data.email.size() == 0 || data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')) &&
+      data.tehsil is string && data.tehsil.size() >= 2 && data.tehsil.size() <= 80 &&
+      data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 180 &&
+      data.message is string && data.message.size() >= 5 && data.message.size() <= 2000 &&
+      data.status in ['New', 'In Progress', 'Resolved'] &&
+      (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 1000)) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
     // --- Collection Rules ---
 
     // 1. SiteConfig (Public read, Admin write)
@@ -839,6 +859,28 @@ service cloud.firestore {
       allow create: if isValidId(adminUid) && isAdmin() && isValidAdminUser(incoming());
       allow update: if false;
       allow delete: if isValidId(adminUid) && isAdmin();
+    }
+
+    // 21. Official Inquiries & Feedback (Public validated create; Admin-only read/update/delete for PII isolation)
+    match /inquiries/{inquiryId} {
+      allow get: if isValidId(inquiryId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(inquiryId) && isValidInquiry(incoming())
+        && incoming().status == 'New'
+        && !('adminNote' in incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(inquiryId) && isAdmin() && isValidInquiry(incoming())
+        && incoming().name == existing().name
+        && incoming().phone == existing().phone
+        && incoming().email == existing().email
+        && incoming().tehsil == existing().tehsil
+        && incoming().subject == existing().subject
+        && incoming().message == existing().message
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'adminNote', 'updatedAt'
+        ]);
+      allow delete: if isValidId(inquiryId) && isAdmin();
     }
   }
 }

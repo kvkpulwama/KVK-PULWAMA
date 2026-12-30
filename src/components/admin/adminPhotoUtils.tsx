@@ -12,7 +12,19 @@ export interface EditorFeedbackProps {
   photoPresets?: PhotoPresetOption[];
 }
 
-export async function compressAdminPhoto(file: File, maxDim = 1200): Promise<string> {
+function encodeCanvasWithTarget(
+  canvas: HTMLCanvasElement,
+  mimeType: 'image/webp' | 'image/jpeg',
+  quality: number
+): string {
+  const result = canvas.toDataURL(mimeType, quality);
+  if (mimeType === 'image/webp' && !result.startsWith('data:image/webp')) {
+    return canvas.toDataURL('image/jpeg', quality);
+  }
+  return result;
+}
+
+export async function compressAdminPhoto(file: File, maxDim = 900): Promise<string> {
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
     throw new Error('Please choose a JPG, PNG, or WebP photo.');
   }
@@ -26,39 +38,58 @@ export async function compressAdminPhoto(file: File, maxDim = 1200): Promise<str
       img.onerror = () => reject(new Error('Invalid image file.'));
       img.onload = () => {
         let { width, height } = img;
-        if (width > maxDim) {
-          height = Math.round((height * maxDim) / width);
-          width = maxDim;
+        if (width > maxDim || height > maxDim) {
+          if (width >= height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
         }
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
+
+        const renderScaled = (w: number, h: number): HTMLCanvasElement | null => {
+          const c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(w));
+          c.height = Math.max(1, Math.round(h));
+          const ctx = c.getContext('2d');
+          if (!ctx) return null;
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, c.width, c.height);
+          ctx.drawImage(img, 0, 0, c.width, c.height);
+          return c;
+        };
+
+        const canvas = renderScaled(width, height);
+        if (!canvas) {
           resolve(rawUrl);
           return;
         }
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, width, height);
-        ctx.drawImage(img, 0, 0, width, height);
 
-        let encoded = canvas.toDataURL('image/jpeg', 0.9);
-        if (encoded.length > 720000) {
-          encoded = canvas.toDataURL('image/jpeg', 0.8);
+        const TARGET_MAX_CHARS = 185000;
+        const HARD_MAX_CHARS = 350000;
+        const qualities = [0.78, 0.68, 0.58];
+        let encoded = '';
+
+        for (const q of qualities) {
+          encoded = encodeCanvasWithTarget(canvas, 'image/webp', q);
+          if (encoded.length <= TARGET_MAX_CHARS) break;
         }
-        if (encoded.length > 740000) {
-          const scale = 0.8;
-          canvas.width = Math.max(400, Math.round(width * scale));
-          canvas.height = Math.max(240, Math.round(height * scale));
-          const ctx2 = canvas.getContext('2d');
-          if (ctx2) {
-            ctx2.fillStyle = '#ffffff';
-            ctx2.fillRect(0, 0, canvas.width, canvas.height);
-            ctx2.drawImage(img, 0, 0, canvas.width, canvas.height);
-            encoded = canvas.toDataURL('image/jpeg', 0.78);
+
+        if (encoded.length > TARGET_MAX_CHARS) {
+          const scaleSteps = [0.78, 0.62];
+          for (const scale of scaleSteps) {
+            const smaller = renderScaled(Math.max(400, width * scale), Math.max(240, height * scale));
+            if (!smaller) continue;
+            for (const q of [0.7, 0.58]) {
+              encoded = encodeCanvasWithTarget(smaller, 'image/webp', q);
+              if (encoded.length <= TARGET_MAX_CHARS) break;
+            }
+            if (encoded.length <= TARGET_MAX_CHARS) break;
           }
         }
-        if (encoded.length > 790000) {
+
+        if (encoded.length > HARD_MAX_CHARS) {
           reject(new Error('Image is still too large after compression. Please choose a smaller file.'));
           return;
         }

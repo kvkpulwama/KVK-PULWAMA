@@ -11,17 +11,27 @@ import {
   doc,
   getDoc,
   getDocs,
+  getDocFromCache,
+  getDocsFromCache,
   setDoc,
   deleteDoc,
   query,
   orderBy,
   limit,
-  onSnapshot,
   serverTimestamp,
   writeBatch,
   Timestamp,
+  Query,
+  DocumentData,
 } from 'firebase/firestore';
-import { auth, db, handleFirestoreError, OperationType } from '../firebase';
+import {
+  auth,
+  db,
+  handleFirestoreError,
+  OperationType,
+  isQuotaExceededError,
+} from '../firebase';
+import { loadCmsSnapshot, saveCmsSnapshot } from '../utils/cmsLocalCache';
 import {
   KVK_INFO,
   KVK_ASSETS,
@@ -874,6 +884,7 @@ const DEFAULT_GALLERY_ITEMS: GalleryCmsItem[] = PHOTO_GALLERY.map((g, idx) => ({
 const BOOTSTRAPPED_ADMIN_EMAIL = 'pcpulwama@gmail.com';
 const CMS_SYNC_CHANNEL = 'kvk-pulwama-cms-sync';
 const CMS_SYNC_STORAGE_KEY = 'kvk_pulwama_cms_sync_ts';
+const STARTUP_SYNC_TTL_MS = 3 * 60 * 1000;
 
 const LEGACY_ASSET_MAP: Record<string, string> = {
   '/src/assets/images/hero_apple_mother_block_1796966893975.jpg': KVK_ASSETS.appleMotherBlock,
@@ -1033,12 +1044,36 @@ function broadcastCmsUpdate() {
   }
 }
 
+interface CmsSnapshotData {
+  siteConfig: SiteConfigData;
+  heroSlides: HeroSlideItem[];
+  frontCards: FrontCardItem[];
+  majorEvents: MajorEventItem[];
+  notices: NoticeItem[];
+  seedStock: SeedStockItem[];
+  infoCards: InfoCardItem[];
+  leaders: LeaderItem[];
+  thrustAreas: ThrustAreaItem[];
+  oftDemos: OftDemoItem[];
+  fldDemos: FldDemoItem[];
+  trainings: TrainingCmsItem[];
+  successStories: SuccessStoryCmsItem[];
+  machinery: MachineryItem[];
+  staffMembers: StaffCmsItem[];
+  publications: PublicationItem[];
+  galleryItems: GalleryCmsItem[];
+  weatherBulletin: WeatherBulletinData;
+  weatherCrops: WeatherCropItem[];
+}
+
 interface KvkCmsContextValue {
   authReady: boolean;
   user: User | null;
   isAdmin: boolean;
   loadingCms: boolean;
   hasCustomFirestoreData: boolean;
+  quotaExceeded: boolean;
+  cmsSyncError: string | null;
   lastUpdatedLabel: string;
   siteConfig: SiteConfigData;
   heroSlides: HeroSlideItem[];
@@ -1114,6 +1149,8 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [isAdmin, setIsAdmin] = useState(false);
   const [loadingCms, setLoadingCms] = useState(true);
   const [hasCustomFirestoreData, setHasCustomFirestoreData] = useState(false);
+  const [quotaExceeded, setQuotaExceeded] = useState(false);
+  const [cmsSyncError, setCmsSyncError] = useState<string | null>(null);
   const [lastUpdatedLabel, setLastUpdatedLabel] = useState<string>('12/11/2026');
 
   const [siteConfig, setSiteConfig] = useState<SiteConfigData>(DEFAULT_SITE_CONFIG);
@@ -1140,6 +1177,70 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [admins, setAdmins] = useState<AdminRecord[]>([]);
 
   const hasConfigInDbRef = useRef(false);
+  const hasCustomDataRef = useRef(false);
+  const quotaExceededRef = useRef(false);
+  const seededCollectionsRef = useRef<Set<string>>(new Set());
+  const latestSnapshotRef = useRef<CmsSnapshotData>({
+    siteConfig: DEFAULT_SITE_CONFIG,
+    heroSlides: [],
+    frontCards: DEFAULT_FRONT_CARDS,
+    majorEvents: MAJOR_EVENTS,
+    notices: LATEST_NOTICES,
+    seedStock: SEED_STOCK_INVENTORY,
+    infoCards: DEFAULT_INFO_CARDS,
+    leaders: DEFAULT_LEADERS,
+    thrustAreas: DEFAULT_THRUST_AREAS,
+    oftDemos: DEFAULT_OFT_DEMOS,
+    fldDemos: DEFAULT_FLD_DEMOS,
+    trainings: DEFAULT_TRAININGS,
+    successStories: DEFAULT_SUCCESS_STORIES,
+    machinery: DEFAULT_MACHINERY,
+    staffMembers: DEFAULT_STAFF_MEMBERS,
+    publications: DEFAULT_PUBLICATIONS,
+    galleryItems: DEFAULT_GALLERY_ITEMS,
+    weatherBulletin: DEFAULT_WEATHER_BULLETIN,
+    weatherCrops: DEFAULT_WEATHER_CROPS,
+  });
+
+  const applySnapshotToState = useCallback((snap: CmsSnapshotData, updatedLabel?: string) => {
+    latestSnapshotRef.current = snap;
+    setSiteConfig(snap.siteConfig);
+    setHeroSlides(snap.heroSlides);
+    setFrontCards(snap.frontCards);
+    setMajorEvents(snap.majorEvents);
+    setNotices(snap.notices);
+    setSeedStock(snap.seedStock);
+    setInfoCards(snap.infoCards);
+    setLeaders(snap.leaders);
+    setThrustAreas(snap.thrustAreas);
+    setOftDemos(snap.oftDemos);
+    setFldDemos(snap.fldDemos);
+    setTrainings(snap.trainings);
+    setSuccessStories(snap.successStories);
+    setMachinery(snap.machinery);
+    setStaffMembers(snap.staffMembers);
+    setPublications(snap.publications);
+    setGalleryItems(snap.galleryItems);
+    setWeatherBulletin(snap.weatherBulletin);
+    setWeatherCrops(snap.weatherCrops);
+    if (updatedLabel) setLastUpdatedLabel(updatedLabel);
+  }, []);
+
+  const persistPartialSnapshot = useCallback(
+    (partial: Partial<CmsSnapshotData>, updatedLabel?: string) => {
+      const nextSnap: CmsSnapshotData = {
+        ...latestSnapshotRef.current,
+        ...partial,
+      };
+      latestSnapshotRef.current = nextSnap;
+      const label = updatedLabel || new Date().toLocaleDateString('en-GB');
+      setLastUpdatedLabel(label);
+      setHasCustomFirestoreData(true);
+      hasCustomDataRef.current = true;
+      void saveCmsSnapshot(nextSnap, label);
+    },
+    []
+  );
 
   // Track Firebase Auth + verified Admin status
   useEffect(() => {
@@ -1164,68 +1265,140 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return unsubscribe;
   }, []);
 
-  // Manual / fallback one-time refresh across all collections
+  // One-time / manual refresh across all collections (falls back to persistent Firestore/IndexedDB cache if quota exceeded)
   const refreshCmsData = useCallback(async () => {
     setLoadingCms(true);
     try {
-      const [
-        configSnap,
-        slidesSnap,
-        cardsSnap,
-        eventsSnap,
-        noticesSnap,
-        seedsSnap,
-        infoCardsSnap,
-        leadersSnap,
-        thrustSnap,
-        oftSnap,
-        fldSnap,
-        trainingsSnap,
-        storiesSnap,
-        machinerySnap,
-        staffSnap,
-        pubsSnap,
-        gallerySnap,
-        weatherBullSnap,
-        weatherCropsSnap,
-      ] = await Promise.all([
-        getDoc(doc(db, 'siteConfig', 'main')),
-        getDocs(query(collection(db, 'heroSlides'), orderBy('sortOrder', 'asc'), limit(20))),
-        getDocs(query(collection(db, 'frontCards'), orderBy('sortOrder', 'asc'), limit(12))),
-        getDocs(query(collection(db, 'events'), orderBy('createdAt', 'desc'), limit(30))),
-        getDocs(query(collection(db, 'notices'), orderBy('createdAt', 'desc'), limit(30))),
-        getDocs(query(collection(db, 'seedStock'), orderBy('createdAt', 'desc'), limit(50))),
-        getDocs(query(collection(db, 'infoCards'), orderBy('sortOrder', 'asc'), limit(60))),
-        getDocs(query(collection(db, 'leaders'), orderBy('sortOrder', 'asc'), limit(20))),
-        getDocs(query(collection(db, 'thrustAreas'), orderBy('sortOrder', 'asc'), limit(20))),
-        getDocs(query(collection(db, 'oftDemos'), orderBy('sortOrder', 'asc'), limit(30))),
-        getDocs(query(collection(db, 'fldDemos'), orderBy('sortOrder', 'asc'), limit(30))),
-        getDocs(query(collection(db, 'trainings'), orderBy('sortOrder', 'asc'), limit(40))),
-        getDocs(query(collection(db, 'successStories'), orderBy('sortOrder', 'asc'), limit(30))),
-        getDocs(query(collection(db, 'machinery'), orderBy('sortOrder', 'asc'), limit(30))),
-        getDocs(query(collection(db, 'staffMembers'), orderBy('sortOrder', 'asc'), limit(40))),
-        getDocs(query(collection(db, 'publications'), orderBy('sortOrder', 'asc'), limit(30))),
-        getDocs(query(collection(db, 'galleryItems'), orderBy('sortOrder', 'asc'), limit(60))),
-        getDoc(doc(db, 'weatherAdvisory', 'current')),
-        getDocs(query(collection(db, 'weatherCrops'), orderBy('sortOrder', 'asc'), limit(20))),
+      const readDocWithCacheFallback = async (pathSegs: [string, string]) => {
+        const ref = doc(db, pathSegs[0], pathSegs[1]);
+        try {
+          return await getDoc(ref);
+        } catch (err) {
+          try {
+            return await getDocFromCache(ref);
+          } catch {
+            throw err;
+          }
+        }
+      };
+
+      const readQueryWithCacheFallback = async (q: Query<DocumentData>) => {
+        try {
+          return await getDocs(q);
+        } catch (err) {
+          try {
+            return await getDocsFromCache(q);
+          } catch {
+            throw err;
+          }
+        }
+      };
+
+      const results = await Promise.allSettled([
+        readDocWithCacheFallback(['siteConfig', 'main']),
+        readQueryWithCacheFallback(query(collection(db, 'heroSlides'), orderBy('sortOrder', 'asc'), limit(20))),
+        readQueryWithCacheFallback(query(collection(db, 'frontCards'), orderBy('sortOrder', 'asc'), limit(12))),
+        readQueryWithCacheFallback(query(collection(db, 'events'), orderBy('createdAt', 'desc'), limit(30))),
+        readQueryWithCacheFallback(query(collection(db, 'notices'), orderBy('createdAt', 'desc'), limit(30))),
+        readQueryWithCacheFallback(query(collection(db, 'seedStock'), orderBy('createdAt', 'desc'), limit(50))),
+        readQueryWithCacheFallback(query(collection(db, 'infoCards'), orderBy('sortOrder', 'asc'), limit(60))),
+        readQueryWithCacheFallback(query(collection(db, 'leaders'), orderBy('sortOrder', 'asc'), limit(20))),
+        readQueryWithCacheFallback(query(collection(db, 'thrustAreas'), orderBy('sortOrder', 'asc'), limit(20))),
+        readQueryWithCacheFallback(query(collection(db, 'oftDemos'), orderBy('sortOrder', 'asc'), limit(30))),
+        readQueryWithCacheFallback(query(collection(db, 'fldDemos'), orderBy('sortOrder', 'asc'), limit(30))),
+        readQueryWithCacheFallback(query(collection(db, 'trainings'), orderBy('sortOrder', 'asc'), limit(40))),
+        readQueryWithCacheFallback(query(collection(db, 'successStories'), orderBy('sortOrder', 'asc'), limit(30))),
+        readQueryWithCacheFallback(query(collection(db, 'machinery'), orderBy('sortOrder', 'asc'), limit(30))),
+        readQueryWithCacheFallback(query(collection(db, 'staffMembers'), orderBy('sortOrder', 'asc'), limit(40))),
+        readQueryWithCacheFallback(query(collection(db, 'publications'), orderBy('sortOrder', 'asc'), limit(30))),
+        readQueryWithCacheFallback(query(collection(db, 'galleryItems'), orderBy('sortOrder', 'asc'), limit(60))),
+        readDocWithCacheFallback(['weatherAdvisory', 'current']),
+        readQueryWithCacheFallback(query(collection(db, 'weatherCrops'), orderBy('sortOrder', 'asc'), limit(20))),
       ]);
 
-      let anyCustom = false;
-
-      if (configSnap.exists()) {
-        anyCustom = true;
-        hasConfigInDbRef.current = true;
-        const d = configSnap.data();
-        setSiteConfig(mapSiteConfigDoc(d));
-        if (d.updatedAt instanceof Timestamp) {
-          setLastUpdatedLabel(d.updatedAt.toDate().toLocaleDateString('en-GB'));
+      let hitQuota = false;
+      let hitPermission: unknown = null;
+      for (const r of results) {
+        if (r.status === 'rejected') {
+          if (isQuotaExceededError(r.reason)) {
+            hitQuota = true;
+          } else if (
+            r.reason instanceof Error &&
+            r.reason.message.toLowerCase().includes('permission')
+          ) {
+            hitPermission = r.reason;
+          }
         }
       }
 
-      if (!slidesSnap.empty) {
+      if (hitPermission) {
+        handleFirestoreError(hitPermission, OperationType.LIST, 'cms-collections');
+      }
+
+      const [
+        configRes,
+        slidesRes,
+        cardsRes,
+        eventsRes,
+        noticesRes,
+        seedsRes,
+        infoCardsRes,
+        leadersRes,
+        thrustRes,
+        oftRes,
+        fldRes,
+        trainingsRes,
+        storiesRes,
+        machineryRes,
+        staffRes,
+        pubsRes,
+        galleryRes,
+        weatherBullRes,
+        weatherCropsRes,
+      ] = results;
+
+      const nextSnap: CmsSnapshotData = { ...latestSnapshotRef.current };
+      let nextUpdatedLabel = '';
+      let anyCustom = hasCustomDataRef.current;
+
+      const val = <T,>(r: PromiseSettledResult<T>): T | null =>
+        r.status === 'fulfilled' ? r.value : null;
+
+      const configSnap = val(configRes);
+      const slidesSnap = val(slidesRes);
+      const cardsSnap = val(cardsRes);
+      const eventsSnap = val(eventsRes);
+      const noticesSnap = val(noticesRes);
+      const seedsSnap = val(seedsRes);
+      const infoCardsSnap = val(infoCardsRes);
+      const leadersSnap = val(leadersRes);
+      const thrustSnap = val(thrustRes);
+      const oftSnap = val(oftRes);
+      const fldSnap = val(fldRes);
+      const trainingsSnap = val(trainingsRes);
+      const storiesSnap = val(storiesRes);
+      const machinerySnap = val(machineryRes);
+      const staffSnap = val(staffRes);
+      const pubsSnap = val(pubsRes);
+      const gallerySnap = val(galleryRes);
+      const weatherBullSnap = val(weatherBullRes);
+      const weatherCropsSnap = val(weatherCropsRes);
+
+      if (configSnap?.exists()) {
         anyCustom = true;
-        setHeroSlides(
-          slidesSnap.docs.map((docSnap) => ({
+        hasConfigInDbRef.current = true;
+        const d = configSnap.data();
+        nextSnap.siteConfig = mapSiteConfigDoc(d);
+        if (d.updatedAt instanceof Timestamp) {
+          nextUpdatedLabel = d.updatedAt.toDate().toLocaleDateString('en-GB');
+        }
+      }
+
+      if (slidesSnap) {
+        if (!slidesSnap.empty) {
+          anyCustom = true;
+          seededCollectionsRef.current.add('heroSlides');
+          nextSnap.heroSlides = slidesSnap.docs.map((docSnap) => ({
             id: docSnap.id,
             kicker: docSnap.data().kicker ?? '',
             titleLine1: docSnap.data().titleLine1 ?? '',
@@ -1235,73 +1408,81 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             alt: docSnap.data().alt ?? '',
             imageFit: docSnap.data().imageFit ?? 'auto',
             sortOrder: docSnap.data().sortOrder ?? 1,
-          }))
-        );
-      } else {
-        setHeroSlides([]);
+          }));
+        } else if (!hitQuota) {
+          nextSnap.heroSlides = [];
+        }
       }
 
-      if (!cardsSnap.empty) {
+      if (cardsSnap && !cardsSnap.empty) {
         anyCustom = true;
-        setFrontCards(
-          cardsSnap.docs.map((docSnap) => ({
-            id: docSnap.id,
-            title: docSnap.data().title ?? '',
-            description: docSnap.data().description ?? '',
-            image: resolveKvkAssetUrl(docSnap.data().image),
-            alt: docSnap.data().alt ?? '',
-            ctaLabel: docSnap.data().ctaLabel ?? 'Know More',
-            actionType: docSnap.data().actionType === 'ask-expert' ? 'ask-expert' : 'tab',
-            targetTab: docSnap.data().targetTab ?? 'about',
-            isPhone: Boolean(docSnap.data().isPhone),
-            sortOrder: docSnap.data().sortOrder ?? 1,
-          }))
-        );
+        seededCollectionsRef.current.add('frontCards');
+        nextSnap.frontCards = cardsSnap.docs.map((docSnap) => ({
+          id: docSnap.id,
+          title: docSnap.data().title ?? '',
+          description: docSnap.data().description ?? '',
+          image: resolveKvkAssetUrl(docSnap.data().image),
+          alt: docSnap.data().alt ?? '',
+          ctaLabel: docSnap.data().ctaLabel ?? 'Know More',
+          actionType: docSnap.data().actionType === 'ask-expert' ? 'ask-expert' : 'tab',
+          targetTab: docSnap.data().targetTab ?? 'about',
+          isPhone: Boolean(docSnap.data().isPhone),
+          sortOrder: docSnap.data().sortOrder ?? 1,
+        }));
       }
 
-      if (!eventsSnap.empty) {
-        anyCustom = true;
-        const mappedEvents = eventsSnap.docs.map((docSnap, idx) => {
-          const d = docSnap.data();
-          return {
-            item: {
-              id: docSnap.id,
-              title: d.title,
-              date: d.date,
-              summary: d.summary,
-              fullReport: d.fullReport,
-              venue: d.venue,
-              collaborators: d.collaborators,
-              image: resolveKvkAssetUrl(d.image || ''),
-              customGraphic:
-                d.customGraphic === 'viksit-krishi' ? ('viksit-krishi' as const) : undefined,
-              sortOrder: typeof d.sortOrder === 'number' ? d.sortOrder : undefined,
-            },
-            idx,
-          };
-        });
-        mappedEvents.sort(
-          (a, b) => (a.item.sortOrder ?? 10000 + a.idx) - (b.item.sortOrder ?? 10000 + b.idx)
-        );
-        setMajorEvents(mappedEvents.map((e) => e.item));
+      if (eventsSnap) {
+        if (!eventsSnap.empty) {
+          anyCustom = true;
+          seededCollectionsRef.current.add('events');
+          const mappedEvents = eventsSnap.docs.map((docSnap, idx) => {
+            const d = docSnap.data();
+            return {
+              item: {
+                id: docSnap.id,
+                title: d.title,
+                date: d.date,
+                summary: d.summary,
+                fullReport: d.fullReport,
+                venue: d.venue,
+                collaborators: d.collaborators,
+                image: resolveKvkAssetUrl(d.image || ''),
+                customGraphic:
+                  d.customGraphic === 'viksit-krishi' ? ('viksit-krishi' as const) : undefined,
+                sortOrder: typeof d.sortOrder === 'number' ? d.sortOrder : undefined,
+              },
+              idx,
+            };
+          });
+          mappedEvents.sort(
+            (a, b) => (a.item.sortOrder ?? 10000 + a.idx) - (b.item.sortOrder ?? 10000 + b.idx)
+          );
+          nextSnap.majorEvents = mappedEvents.map((e) => e.item);
+        } else if (hasConfigInDbRef.current && !hitQuota) {
+          nextSnap.majorEvents = [];
+        }
       }
 
-      if (!noticesSnap.empty) {
-        anyCustom = true;
-        setNotices(
-          noticesSnap.docs.map((docSnap) => ({
+      if (noticesSnap) {
+        if (!noticesSnap.empty) {
+          anyCustom = true;
+          seededCollectionsRef.current.add('notices');
+          nextSnap.notices = noticesSnap.docs.map((docSnap) => ({
             id: docSnap.id,
             title: docSnap.data().title,
             date: docSnap.data().date,
             category: docSnap.data().category,
-          }))
-        );
+          }));
+        } else if (hasConfigInDbRef.current && !hitQuota) {
+          nextSnap.notices = [];
+        }
       }
 
-      if (!seedsSnap.empty) {
-        anyCustom = true;
-        setSeedStock(
-          seedsSnap.docs.map((docSnap) => ({
+      if (seedsSnap) {
+        if (!seedsSnap.empty) {
+          anyCustom = true;
+          seededCollectionsRef.current.add('seedStock');
+          nextSnap.seedStock = seedsSnap.docs.map((docSnap) => ({
             id: docSnap.id,
             crop: docSnap.data().crop,
             variety: docSnap.data().variety,
@@ -1311,663 +1492,269 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             unit: docSnap.data().unit,
             season: docSnap.data().season,
             status: docSnap.data().status,
-          }))
-        );
+          }));
+        } else if (hasConfigInDbRef.current && !hitQuota) {
+          nextSnap.seedStock = [];
+        }
       }
 
-      if (!infoCardsSnap.empty) {
+      if (infoCardsSnap && !infoCardsSnap.empty) {
         anyCustom = true;
-        setInfoCards(
-          infoCardsSnap.docs.map((docSnap) => ({
-            id: docSnap.id,
-            section: docSnap.data().section,
-            badge: docSnap.data().badge ?? '',
-            title: docSnap.data().title ?? '',
-            value: docSnap.data().value ?? '',
-            description: docSnap.data().description ?? '',
-            sortOrder: docSnap.data().sortOrder ?? 1,
-          }))
-        );
+        seededCollectionsRef.current.add('infoCards');
+        nextSnap.infoCards = infoCardsSnap.docs.map((docSnap) => ({
+          id: docSnap.id,
+          section: docSnap.data().section,
+          badge: docSnap.data().badge ?? '',
+          title: docSnap.data().title ?? '',
+          value: docSnap.data().value ?? '',
+          description: docSnap.data().description ?? '',
+          sortOrder: docSnap.data().sortOrder ?? 1,
+        }));
       }
 
-      if (!leadersSnap.empty) {
+      if (leadersSnap && !leadersSnap.empty) {
         anyCustom = true;
-        setLeaders(
-          leadersSnap.docs.map((docSnap) => ({
-            id: docSnap.id,
-            name: docSnap.data().name ?? '',
-            role: docSnap.data().role ?? '',
-            subtitle: docSnap.data().subtitle ?? '',
-            message: docSnap.data().message ?? '',
-            photo: resolveKvkAssetUrl(docSnap.data().photo || ''),
-            initials: docSnap.data().initials ?? 'KV',
-            sortOrder: docSnap.data().sortOrder ?? 1,
-          }))
-        );
+        seededCollectionsRef.current.add('leaders');
+        nextSnap.leaders = leadersSnap.docs.map((docSnap) => ({
+          id: docSnap.id,
+          name: docSnap.data().name ?? '',
+          role: docSnap.data().role ?? '',
+          subtitle: docSnap.data().subtitle ?? '',
+          message: docSnap.data().message ?? '',
+          photo: resolveKvkAssetUrl(docSnap.data().photo || ''),
+          initials: docSnap.data().initials ?? 'KV',
+          sortOrder: docSnap.data().sortOrder ?? 1,
+        }));
       }
 
-      if (!thrustSnap.empty) {
+      if (thrustSnap && !thrustSnap.empty) {
         anyCustom = true;
-        setThrustAreas(
-          thrustSnap.docs.map((docSnap) => ({
-            id: docSnap.id,
-            title: docSnap.data().title ?? '',
-            subtitle: docSnap.data().subtitle ?? '',
-            badge: docSnap.data().badge ?? '',
-            image: resolveKvkAssetUrl(docSnap.data().image || ''),
-            description: docSnap.data().description ?? '',
-            points: Array.isArray(docSnap.data().points) ? docSnap.data().points : [],
-            impactStat: docSnap.data().impactStat ?? '',
-            sortOrder: docSnap.data().sortOrder ?? 1,
-          }))
-        );
+        seededCollectionsRef.current.add('thrustAreas');
+        nextSnap.thrustAreas = thrustSnap.docs.map((docSnap) => ({
+          id: docSnap.id,
+          title: docSnap.data().title ?? '',
+          subtitle: docSnap.data().subtitle ?? '',
+          badge: docSnap.data().badge ?? '',
+          image: resolveKvkAssetUrl(docSnap.data().image || ''),
+          description: docSnap.data().description ?? '',
+          points: Array.isArray(docSnap.data().points) ? docSnap.data().points : [],
+          impactStat: docSnap.data().impactStat ?? '',
+          sortOrder: docSnap.data().sortOrder ?? 1,
+        }));
       }
 
-      if (!oftSnap.empty) {
+      if (oftSnap && !oftSnap.empty) {
         anyCustom = true;
-        setOftDemos(
-          oftSnap.docs.map((docSnap) => ({
-            id: docSnap.id,
-            category: docSnap.data().category ?? '',
-            title: docSnap.data().title ?? '',
-            description: docSnap.data().description ?? '',
-            result: docSnap.data().result ?? '',
-            sortOrder: docSnap.data().sortOrder ?? 1,
-          }))
-        );
+        seededCollectionsRef.current.add('oftDemos');
+        nextSnap.oftDemos = oftSnap.docs.map((docSnap) => ({
+          id: docSnap.id,
+          category: docSnap.data().category ?? '',
+          title: docSnap.data().title ?? '',
+          description: docSnap.data().description ?? '',
+          result: docSnap.data().result ?? '',
+          sortOrder: docSnap.data().sortOrder ?? 1,
+        }));
       }
 
-      if (!fldSnap.empty) {
+      if (fldSnap && !fldSnap.empty) {
         anyCustom = true;
-        setFldDemos(
-          fldSnap.docs.map((docSnap) => ({
-            id: docSnap.id,
-            crop: docSnap.data().crop ?? '',
-            technology: docSnap.data().technology ?? '',
-            coverage: docSnap.data().coverage ?? '',
-            demoYield: docSnap.data().demoYield ?? '',
-            checkYield: docSnap.data().checkYield ?? '',
-            percentIncrease: docSnap.data().percentIncrease ?? '',
-            sortOrder: docSnap.data().sortOrder ?? 1,
-          }))
-        );
+        seededCollectionsRef.current.add('fldDemos');
+        nextSnap.fldDemos = fldSnap.docs.map((docSnap) => ({
+          id: docSnap.id,
+          crop: docSnap.data().crop ?? '',
+          technology: docSnap.data().technology ?? '',
+          coverage: docSnap.data().coverage ?? '',
+          demoYield: docSnap.data().demoYield ?? '',
+          checkYield: docSnap.data().checkYield ?? '',
+          percentIncrease: docSnap.data().percentIncrease ?? '',
+          sortOrder: docSnap.data().sortOrder ?? 1,
+        }));
       }
 
-      if (!trainingsSnap.empty) {
+      if (trainingsSnap && !trainingsSnap.empty) {
         anyCustom = true;
-        setTrainings(
-          trainingsSnap.docs.map((docSnap) => ({
-            id: docSnap.id,
-            title: docSnap.data().title ?? '',
-            category: docSnap.data().category ?? 'Farmers',
-            startDate: docSnap.data().startDate ?? '',
-            endDate: docSnap.data().endDate ?? '',
-            duration: docSnap.data().duration ?? '',
-            venue: docSnap.data().venue ?? '',
-            coordinator: docSnap.data().coordinator ?? '',
-            totalSeats: Number(docSnap.data().totalSeats) || 30,
-            availableSeats: Number(docSnap.data().availableSeats) || 0,
-            eligibility: docSnap.data().eligibility ?? '',
-            status: docSnap.data().status ?? 'Open',
-            sortOrder: docSnap.data().sortOrder ?? 1,
-          }))
-        );
+        seededCollectionsRef.current.add('trainings');
+        nextSnap.trainings = trainingsSnap.docs.map((docSnap) => ({
+          id: docSnap.id,
+          title: docSnap.data().title ?? '',
+          category: docSnap.data().category ?? 'Farmers',
+          startDate: docSnap.data().startDate ?? '',
+          endDate: docSnap.data().endDate ?? '',
+          duration: docSnap.data().duration ?? '',
+          venue: docSnap.data().venue ?? '',
+          coordinator: docSnap.data().coordinator ?? '',
+          totalSeats: Number(docSnap.data().totalSeats) || 30,
+          availableSeats: Number(docSnap.data().availableSeats) || 0,
+          eligibility: docSnap.data().eligibility ?? '',
+          status: docSnap.data().status ?? 'Open',
+          sortOrder: docSnap.data().sortOrder ?? 1,
+        }));
       }
 
-      if (!storiesSnap.empty) {
+      if (storiesSnap && !storiesSnap.empty) {
         anyCustom = true;
-        setSuccessStories(
-          storiesSnap.docs.map((docSnap) => ({
-            id: docSnap.id,
-            farmerName: docSnap.data().farmerName ?? '',
-            village: docSnap.data().village ?? '',
-            enterprise: docSnap.data().enterprise ?? '',
-            innovation: docSnap.data().innovation ?? '',
-            annualIncomeBefore: docSnap.data().annualIncomeBefore ?? '',
-            annualIncomeAfter: docSnap.data().annualIncomeAfter ?? '',
-            impact: docSnap.data().impact ?? '',
-            image: resolveKvkAssetUrl(docSnap.data().image || ''),
-            sortOrder: docSnap.data().sortOrder ?? 1,
-          }))
-        );
+        seededCollectionsRef.current.add('successStories');
+        nextSnap.successStories = storiesSnap.docs.map((docSnap) => ({
+          id: docSnap.id,
+          farmerName: docSnap.data().farmerName ?? '',
+          village: docSnap.data().village ?? '',
+          enterprise: docSnap.data().enterprise ?? '',
+          innovation: docSnap.data().innovation ?? '',
+          annualIncomeBefore: docSnap.data().annualIncomeBefore ?? '',
+          annualIncomeAfter: docSnap.data().annualIncomeAfter ?? '',
+          impact: docSnap.data().impact ?? '',
+          image: resolveKvkAssetUrl(docSnap.data().image || ''),
+          sortOrder: docSnap.data().sortOrder ?? 1,
+        }));
       }
 
-      if (!machinerySnap.empty) {
+      if (machinerySnap && !machinerySnap.empty) {
         anyCustom = true;
-        setMachinery(
-          machinerySnap.docs.map((docSnap) => ({
-            id: docSnap.id,
-            name: docSnap.data().name ?? '',
-            model: docSnap.data().model ?? '',
-            rate: docSnap.data().rate ?? '',
-            availability: docSnap.data().availability === 'Booked' ? 'Booked' : 'Available',
-            purpose: docSnap.data().purpose ?? '',
-            sortOrder: docSnap.data().sortOrder ?? 1,
-          }))
-        );
+        seededCollectionsRef.current.add('machinery');
+        nextSnap.machinery = machinerySnap.docs.map((docSnap) => ({
+          id: docSnap.id,
+          name: docSnap.data().name ?? '',
+          model: docSnap.data().model ?? '',
+          rate: docSnap.data().rate ?? '',
+          availability: docSnap.data().availability === 'Booked' ? 'Booked' : 'Available',
+          purpose: docSnap.data().purpose ?? '',
+          sortOrder: docSnap.data().sortOrder ?? 1,
+        }));
       }
 
-      if (!staffSnap.empty) {
+      if (staffSnap && !staffSnap.empty) {
         anyCustom = true;
-        setStaffMembers(
-          staffSnap.docs.map((docSnap) => ({
-            id: docSnap.id,
-            name: docSnap.data().name ?? '',
-            designation: docSnap.data().designation ?? '',
-            discipline: docSnap.data().discipline ?? '',
-            qualification: docSnap.data().qualification ?? '',
-            email: docSnap.data().email ?? '',
-            phone: docSnap.data().phone ?? '',
-            photoUrl: resolveKvkAssetUrl(docSnap.data().photoUrl || ''),
-            specialization: docSnap.data().specialization ?? '',
-            sortOrder: docSnap.data().sortOrder ?? 1,
-          }))
-        );
+        seededCollectionsRef.current.add('staffMembers');
+        nextSnap.staffMembers = staffSnap.docs.map((docSnap) => ({
+          id: docSnap.id,
+          name: docSnap.data().name ?? '',
+          designation: docSnap.data().designation ?? '',
+          discipline: docSnap.data().discipline ?? '',
+          qualification: docSnap.data().qualification ?? '',
+          email: docSnap.data().email ?? '',
+          phone: docSnap.data().phone ?? '',
+          photoUrl: resolveKvkAssetUrl(docSnap.data().photoUrl || ''),
+          specialization: docSnap.data().specialization ?? '',
+          sortOrder: docSnap.data().sortOrder ?? 1,
+        }));
       }
 
-      if (!pubsSnap.empty) {
+      if (pubsSnap && !pubsSnap.empty) {
         anyCustom = true;
-        setPublications(
-          pubsSnap.docs.map((docSnap) => ({
-            id: docSnap.id,
-            title: docSnap.data().title ?? '',
-            date: docSnap.data().date ?? '',
-            category: docSnap.data().category ?? '',
-            summary: docSnap.data().summary ?? '',
-            highlights: Array.isArray(docSnap.data().highlights) ? docSnap.data().highlights : [],
-            sortOrder: docSnap.data().sortOrder ?? 1,
-          }))
-        );
+        seededCollectionsRef.current.add('publications');
+        nextSnap.publications = pubsSnap.docs.map((docSnap) => ({
+          id: docSnap.id,
+          title: docSnap.data().title ?? '',
+          date: docSnap.data().date ?? '',
+          category: docSnap.data().category ?? '',
+          summary: docSnap.data().summary ?? '',
+          highlights: Array.isArray(docSnap.data().highlights) ? docSnap.data().highlights : [],
+          sortOrder: docSnap.data().sortOrder ?? 1,
+        }));
       }
 
-      if (!gallerySnap.empty) {
+      if (gallerySnap && !gallerySnap.empty) {
         anyCustom = true;
-        setGalleryItems(
-          gallerySnap.docs.map((docSnap) => ({
-            id: docSnap.id,
-            title: docSnap.data().title ?? '',
-            category: docSnap.data().category ?? 'Labs & Farm',
-            url: resolveKvkAssetUrl(docSnap.data().url || ''),
-            date: docSnap.data().date ?? '',
-            description: docSnap.data().description ?? '',
-            sortOrder: docSnap.data().sortOrder ?? 1,
-          }))
-        );
+        seededCollectionsRef.current.add('galleryItems');
+        nextSnap.galleryItems = gallerySnap.docs.map((docSnap) => ({
+          id: docSnap.id,
+          title: docSnap.data().title ?? '',
+          category: docSnap.data().category ?? 'Labs & Farm',
+          url: resolveKvkAssetUrl(docSnap.data().url || ''),
+          date: docSnap.data().date ?? '',
+          description: docSnap.data().description ?? '',
+          sortOrder: docSnap.data().sortOrder ?? 1,
+        }));
       }
 
-      if (weatherBullSnap.exists()) {
+      if (weatherBullSnap?.exists()) {
         anyCustom = true;
-        setWeatherBulletin(mapWeatherBulletinDoc(weatherBullSnap.data()));
+        nextSnap.weatherBulletin = mapWeatherBulletinDoc(weatherBullSnap.data());
       }
 
-      if (!weatherCropsSnap.empty) {
+      if (weatherCropsSnap && !weatherCropsSnap.empty) {
         anyCustom = true;
-        setWeatherCrops(
-          weatherCropsSnap.docs.map((docSnap) => ({
-            id: docSnap.id,
-            crop: docSnap.data().crop ?? '',
-            stage: docSnap.data().stage ?? '',
-            advisory: docSnap.data().advisory ?? '',
-            preventiveMeasure: docSnap.data().preventiveMeasure ?? '',
-            sortOrder: docSnap.data().sortOrder ?? 1,
-          }))
-        );
+        seededCollectionsRef.current.add('weatherCrops');
+        nextSnap.weatherCrops = weatherCropsSnap.docs.map((docSnap) => ({
+          id: docSnap.id,
+          crop: docSnap.data().crop ?? '',
+          stage: docSnap.data().stage ?? '',
+          advisory: docSnap.data().advisory ?? '',
+          preventiveMeasure: docSnap.data().preventiveMeasure ?? '',
+          sortOrder: docSnap.data().sortOrder ?? 1,
+        }));
       }
 
+      applySnapshotToState(nextSnap, nextUpdatedLabel || undefined);
       setHasCustomFirestoreData(anyCustom);
+      hasCustomDataRef.current = anyCustom;
+
+      if (anyCustom) {
+        void saveCmsSnapshot(
+          nextSnap,
+          nextUpdatedLabel || new Date().toLocaleDateString('en-GB'),
+          !hitQuota
+        );
+      }
+
+      if (hitQuota) {
+        quotaExceededRef.current = true;
+        setQuotaExceeded(true);
+        setCmsSyncError(
+          'Daily free-tier Firestore read limit exceeded. All saved edits remain safely stored in Firebase and will reload once quota resets (12:00 AM Pacific Time / ~1:30 PM IST) or this database is upgraded.'
+        );
+      } else {
+        quotaExceededRef.current = false;
+        setQuotaExceeded(false);
+        setCmsSyncError(null);
+      }
     } catch (error) {
-      if (error instanceof Error && error.message.toLowerCase().includes('permission')) {
+      if (isQuotaExceededError(error)) {
+        quotaExceededRef.current = true;
+        setQuotaExceeded(true);
+        setCmsSyncError(
+          'Daily free-tier Firestore read limit exceeded. All saved edits remain safely stored in Firebase and will reload once quota resets (12:00 AM Pacific Time / ~1:30 PM IST) or this database is upgraded.'
+        );
+      } else if (error instanceof Error && error.message.toLowerCase().includes('permission')) {
         handleFirestoreError(error, OperationType.LIST, 'cms-collections');
       }
     } finally {
       setLoadingCms(false);
     }
-  }, []);
+  }, [applySnapshotToState]);
 
-  // Real-time Firestore listeners + cross-tab instant sync
+  // Startup hydration: restore IndexedDB snapshot immediately, then perform one-time Firestore read
+  // only if no fresh snapshot exists from the last 3 minutes (manual Refresh always reads live).
   useEffect(() => {
-    setLoadingCms(true);
-    let pendingInitial = 19;
-    const markSettled = () => {
-      pendingInitial -= 1;
-      if (pendingInitial <= 0) {
-        setLoadingCms(false);
+    let active = true;
+    void (async () => {
+      const cached = await loadCmsSnapshot<CmsSnapshotData>();
+      if (active && cached?.data) {
+        hasCustomDataRef.current = true;
+        setHasCustomFirestoreData(true);
+        applySnapshotToState(cached.data, cached.lastUpdatedLabel || undefined);
+      }
+      const isFresh =
+        Boolean(cached?.data) &&
+        typeof cached?.syncedAt === 'number' &&
+        Date.now() - cached.syncedAt < STARTUP_SYNC_TTL_MS;
+      if (active) {
+        if (isFresh) {
+          setLoadingCms(false);
+        } else {
+          await refreshCmsData();
+        }
+      }
+    })();
+
+    const syncFromLocalCache = async () => {
+      const cached = await loadCmsSnapshot<CmsSnapshotData>();
+      if (active && cached?.data) {
+        hasCustomDataRef.current = true;
+        setHasCustomFirestoreData(true);
+        applySnapshotToState(cached.data, cached.lastUpdatedLabel || undefined);
       }
     };
-
-    const handleSnapErr = (path: string) => (error: Error) => {
-      markSettled();
-      if (error.message.toLowerCase().includes('permission')) {
-        handleFirestoreError(error, OperationType.LIST, path);
-      }
-    };
-
-    const unsubs = [
-      onSnapshot(
-        doc(db, 'siteConfig', 'main'),
-        (snap) => {
-          if (snap.exists()) {
-            hasConfigInDbRef.current = true;
-            setHasCustomFirestoreData(true);
-            const d = snap.data();
-            setSiteConfig(mapSiteConfigDoc(d));
-            if (d.updatedAt instanceof Timestamp) {
-              setLastUpdatedLabel(d.updatedAt.toDate().toLocaleDateString('en-GB'));
-            } else {
-              setLastUpdatedLabel(new Date().toLocaleDateString('en-GB'));
-            }
-          }
-          markSettled();
-        },
-        handleSnapErr('siteConfig/main')
-      ),
-      onSnapshot(
-        query(collection(db, 'heroSlides'), orderBy('sortOrder', 'asc'), limit(20)),
-        (snap) => {
-          if (!snap.empty) {
-            setHasCustomFirestoreData(true);
-            setHeroSlides(
-              snap.docs.map((docSnap) => ({
-                id: docSnap.id,
-                kicker: docSnap.data().kicker ?? '',
-                titleLine1: docSnap.data().titleLine1 ?? '',
-                titleLine2: docSnap.data().titleLine2 ?? '',
-                description: docSnap.data().description ?? '',
-                image: resolveKvkAssetUrl(docSnap.data().image),
-                alt: docSnap.data().alt ?? '',
-                imageFit: docSnap.data().imageFit ?? 'auto',
-                sortOrder: docSnap.data().sortOrder ?? 1,
-              }))
-            );
-          } else {
-            setHeroSlides([]);
-          }
-          markSettled();
-        },
-        handleSnapErr('heroSlides')
-      ),
-      onSnapshot(
-        query(collection(db, 'frontCards'), orderBy('sortOrder', 'asc'), limit(12)),
-        (snap) => {
-          if (!snap.empty) {
-            setHasCustomFirestoreData(true);
-            setFrontCards(
-              snap.docs.map((docSnap) => ({
-                id: docSnap.id,
-                title: docSnap.data().title ?? '',
-                description: docSnap.data().description ?? '',
-                image: resolveKvkAssetUrl(docSnap.data().image),
-                alt: docSnap.data().alt ?? '',
-                ctaLabel: docSnap.data().ctaLabel ?? 'Know More',
-                actionType: docSnap.data().actionType === 'ask-expert' ? 'ask-expert' : 'tab',
-                targetTab: docSnap.data().targetTab ?? 'about',
-                isPhone: Boolean(docSnap.data().isPhone),
-                sortOrder: docSnap.data().sortOrder ?? 1,
-              }))
-            );
-          }
-          markSettled();
-        },
-        handleSnapErr('frontCards')
-      ),
-      onSnapshot(
-        query(collection(db, 'events'), orderBy('createdAt', 'desc'), limit(30)),
-        (snap) => {
-          if (!snap.empty) {
-            setHasCustomFirestoreData(true);
-            const mappedEvents = snap.docs.map((docSnap, idx) => {
-              const d = docSnap.data();
-              return {
-                item: {
-                  id: docSnap.id,
-                  title: d.title,
-                  date: d.date,
-                  summary: d.summary,
-                  fullReport: d.fullReport,
-                  venue: d.venue,
-                  collaborators: d.collaborators,
-                  image: resolveKvkAssetUrl(d.image || ''),
-                  customGraphic:
-                    d.customGraphic === 'viksit-krishi' ? ('viksit-krishi' as const) : undefined,
-                  sortOrder: typeof d.sortOrder === 'number' ? d.sortOrder : undefined,
-                },
-                idx,
-              };
-            });
-            mappedEvents.sort(
-              (a, b) => (a.item.sortOrder ?? 10000 + a.idx) - (b.item.sortOrder ?? 10000 + b.idx)
-            );
-            setMajorEvents(mappedEvents.map((e) => e.item));
-          } else if (hasConfigInDbRef.current) {
-            setMajorEvents([]);
-          }
-          markSettled();
-        },
-        handleSnapErr('events')
-      ),
-      onSnapshot(
-        query(collection(db, 'notices'), orderBy('createdAt', 'desc'), limit(30)),
-        (snap) => {
-          if (!snap.empty) {
-            setHasCustomFirestoreData(true);
-            setNotices(
-              snap.docs.map((docSnap) => ({
-                id: docSnap.id,
-                title: docSnap.data().title,
-                date: docSnap.data().date,
-                category: docSnap.data().category,
-              }))
-            );
-          } else if (hasConfigInDbRef.current) {
-            setNotices([]);
-          }
-          markSettled();
-        },
-        handleSnapErr('notices')
-      ),
-      onSnapshot(
-        query(collection(db, 'seedStock'), orderBy('createdAt', 'desc'), limit(50)),
-        (snap) => {
-          if (!snap.empty) {
-            setHasCustomFirestoreData(true);
-            setSeedStock(
-              snap.docs.map((docSnap) => ({
-                id: docSnap.id,
-                crop: docSnap.data().crop,
-                variety: docSnap.data().variety,
-                category: docSnap.data().category,
-                availableQty: docSnap.data().availableQty,
-                unitPrice: docSnap.data().unitPrice,
-                unit: docSnap.data().unit,
-                season: docSnap.data().season,
-                status: docSnap.data().status,
-              }))
-            );
-          } else if (hasConfigInDbRef.current) {
-            setSeedStock([]);
-          }
-          markSettled();
-        },
-        handleSnapErr('seedStock')
-      ),
-      onSnapshot(
-        query(collection(db, 'infoCards'), orderBy('sortOrder', 'asc'), limit(60)),
-        (snap) => {
-          if (!snap.empty) {
-            setHasCustomFirestoreData(true);
-            setInfoCards(
-              snap.docs.map((docSnap) => ({
-                id: docSnap.id,
-                section: docSnap.data().section,
-                badge: docSnap.data().badge ?? '',
-                title: docSnap.data().title ?? '',
-                value: docSnap.data().value ?? '',
-                description: docSnap.data().description ?? '',
-                sortOrder: docSnap.data().sortOrder ?? 1,
-              }))
-            );
-          }
-          markSettled();
-        },
-        handleSnapErr('infoCards')
-      ),
-      onSnapshot(
-        query(collection(db, 'leaders'), orderBy('sortOrder', 'asc'), limit(20)),
-        (snap) => {
-          if (!snap.empty) {
-            setHasCustomFirestoreData(true);
-            setLeaders(
-              snap.docs.map((docSnap) => ({
-                id: docSnap.id,
-                name: docSnap.data().name ?? '',
-                role: docSnap.data().role ?? '',
-                subtitle: docSnap.data().subtitle ?? '',
-                message: docSnap.data().message ?? '',
-                photo: resolveKvkAssetUrl(docSnap.data().photo || ''),
-                initials: docSnap.data().initials ?? 'KV',
-                sortOrder: docSnap.data().sortOrder ?? 1,
-              }))
-            );
-          }
-          markSettled();
-        },
-        handleSnapErr('leaders')
-      ),
-      onSnapshot(
-        query(collection(db, 'thrustAreas'), orderBy('sortOrder', 'asc'), limit(20)),
-        (snap) => {
-          if (!snap.empty) {
-            setHasCustomFirestoreData(true);
-            setThrustAreas(
-              snap.docs.map((docSnap) => ({
-                id: docSnap.id,
-                title: docSnap.data().title ?? '',
-                subtitle: docSnap.data().subtitle ?? '',
-                badge: docSnap.data().badge ?? '',
-                image: resolveKvkAssetUrl(docSnap.data().image || ''),
-                description: docSnap.data().description ?? '',
-                points: Array.isArray(docSnap.data().points) ? docSnap.data().points : [],
-                impactStat: docSnap.data().impactStat ?? '',
-                sortOrder: docSnap.data().sortOrder ?? 1,
-              }))
-            );
-          }
-          markSettled();
-        },
-        handleSnapErr('thrustAreas')
-      ),
-      onSnapshot(
-        query(collection(db, 'oftDemos'), orderBy('sortOrder', 'asc'), limit(30)),
-        (snap) => {
-          if (!snap.empty) {
-            setHasCustomFirestoreData(true);
-            setOftDemos(
-              snap.docs.map((docSnap) => ({
-                id: docSnap.id,
-                category: docSnap.data().category ?? '',
-                title: docSnap.data().title ?? '',
-                description: docSnap.data().description ?? '',
-                result: docSnap.data().result ?? '',
-                sortOrder: docSnap.data().sortOrder ?? 1,
-              }))
-            );
-          }
-          markSettled();
-        },
-        handleSnapErr('oftDemos')
-      ),
-      onSnapshot(
-        query(collection(db, 'fldDemos'), orderBy('sortOrder', 'asc'), limit(30)),
-        (snap) => {
-          if (!snap.empty) {
-            setHasCustomFirestoreData(true);
-            setFldDemos(
-              snap.docs.map((docSnap) => ({
-                id: docSnap.id,
-                crop: docSnap.data().crop ?? '',
-                technology: docSnap.data().technology ?? '',
-                coverage: docSnap.data().coverage ?? '',
-                demoYield: docSnap.data().demoYield ?? '',
-                checkYield: docSnap.data().checkYield ?? '',
-                percentIncrease: docSnap.data().percentIncrease ?? '',
-                sortOrder: docSnap.data().sortOrder ?? 1,
-              }))
-            );
-          }
-          markSettled();
-        },
-        handleSnapErr('fldDemos')
-      ),
-      onSnapshot(
-        query(collection(db, 'trainings'), orderBy('sortOrder', 'asc'), limit(40)),
-        (snap) => {
-          if (!snap.empty) {
-            setHasCustomFirestoreData(true);
-            setTrainings(
-              snap.docs.map((docSnap) => ({
-                id: docSnap.id,
-                title: docSnap.data().title ?? '',
-                category: docSnap.data().category ?? 'Farmers',
-                startDate: docSnap.data().startDate ?? '',
-                endDate: docSnap.data().endDate ?? '',
-                duration: docSnap.data().duration ?? '',
-                venue: docSnap.data().venue ?? '',
-                coordinator: docSnap.data().coordinator ?? '',
-                totalSeats: Number(docSnap.data().totalSeats) || 30,
-                availableSeats: Number(docSnap.data().availableSeats) || 0,
-                eligibility: docSnap.data().eligibility ?? '',
-                status: docSnap.data().status ?? 'Open',
-                sortOrder: docSnap.data().sortOrder ?? 1,
-              }))
-            );
-          }
-          markSettled();
-        },
-        handleSnapErr('trainings')
-      ),
-      onSnapshot(
-        query(collection(db, 'successStories'), orderBy('sortOrder', 'asc'), limit(30)),
-        (snap) => {
-          if (!snap.empty) {
-            setHasCustomFirestoreData(true);
-            setSuccessStories(
-              snap.docs.map((docSnap) => ({
-                id: docSnap.id,
-                farmerName: docSnap.data().farmerName ?? '',
-                village: docSnap.data().village ?? '',
-                enterprise: docSnap.data().enterprise ?? '',
-                innovation: docSnap.data().innovation ?? '',
-                annualIncomeBefore: docSnap.data().annualIncomeBefore ?? '',
-                annualIncomeAfter: docSnap.data().annualIncomeAfter ?? '',
-                impact: docSnap.data().impact ?? '',
-                image: resolveKvkAssetUrl(docSnap.data().image || ''),
-                sortOrder: docSnap.data().sortOrder ?? 1,
-              }))
-            );
-          }
-          markSettled();
-        },
-        handleSnapErr('successStories')
-      ),
-      onSnapshot(
-        query(collection(db, 'machinery'), orderBy('sortOrder', 'asc'), limit(30)),
-        (snap) => {
-          if (!snap.empty) {
-            setHasCustomFirestoreData(true);
-            setMachinery(
-              snap.docs.map((docSnap) => ({
-                id: docSnap.id,
-                name: docSnap.data().name ?? '',
-                model: docSnap.data().model ?? '',
-                rate: docSnap.data().rate ?? '',
-                availability: docSnap.data().availability === 'Booked' ? 'Booked' : 'Available',
-                purpose: docSnap.data().purpose ?? '',
-                sortOrder: docSnap.data().sortOrder ?? 1,
-              }))
-            );
-          }
-          markSettled();
-        },
-        handleSnapErr('machinery')
-      ),
-      onSnapshot(
-        query(collection(db, 'staffMembers'), orderBy('sortOrder', 'asc'), limit(40)),
-        (snap) => {
-          if (!snap.empty) {
-            setHasCustomFirestoreData(true);
-            setStaffMembers(
-              snap.docs.map((docSnap) => ({
-                id: docSnap.id,
-                name: docSnap.data().name ?? '',
-                designation: docSnap.data().designation ?? '',
-                discipline: docSnap.data().discipline ?? '',
-                qualification: docSnap.data().qualification ?? '',
-                email: docSnap.data().email ?? '',
-                phone: docSnap.data().phone ?? '',
-                photoUrl: resolveKvkAssetUrl(docSnap.data().photoUrl || ''),
-                specialization: docSnap.data().specialization ?? '',
-                sortOrder: docSnap.data().sortOrder ?? 1,
-              }))
-            );
-          }
-          markSettled();
-        },
-        handleSnapErr('staffMembers')
-      ),
-      onSnapshot(
-        query(collection(db, 'publications'), orderBy('sortOrder', 'asc'), limit(30)),
-        (snap) => {
-          if (!snap.empty) {
-            setHasCustomFirestoreData(true);
-            setPublications(
-              snap.docs.map((docSnap) => ({
-                id: docSnap.id,
-                title: docSnap.data().title ?? '',
-                date: docSnap.data().date ?? '',
-                category: docSnap.data().category ?? '',
-                summary: docSnap.data().summary ?? '',
-                highlights: Array.isArray(docSnap.data().highlights) ? docSnap.data().highlights : [],
-                sortOrder: docSnap.data().sortOrder ?? 1,
-              }))
-            );
-          }
-          markSettled();
-        },
-        handleSnapErr('publications')
-      ),
-      onSnapshot(
-        query(collection(db, 'galleryItems'), orderBy('sortOrder', 'asc'), limit(60)),
-        (snap) => {
-          if (!snap.empty) {
-            setHasCustomFirestoreData(true);
-            setGalleryItems(
-              snap.docs.map((docSnap) => ({
-                id: docSnap.id,
-                title: docSnap.data().title ?? '',
-                category: docSnap.data().category ?? 'Labs & Farm',
-                url: resolveKvkAssetUrl(docSnap.data().url || ''),
-                date: docSnap.data().date ?? '',
-                description: docSnap.data().description ?? '',
-                sortOrder: docSnap.data().sortOrder ?? 1,
-              }))
-            );
-          }
-          markSettled();
-        },
-        handleSnapErr('galleryItems')
-      ),
-      onSnapshot(
-        doc(db, 'weatherAdvisory', 'current'),
-        (snap) => {
-          if (snap.exists()) {
-            setHasCustomFirestoreData(true);
-            setWeatherBulletin(mapWeatherBulletinDoc(snap.data()));
-          }
-          markSettled();
-        },
-        handleSnapErr('weatherAdvisory/current')
-      ),
-      onSnapshot(
-        query(collection(db, 'weatherCrops'), orderBy('sortOrder', 'asc'), limit(20)),
-        (snap) => {
-          if (!snap.empty) {
-            setHasCustomFirestoreData(true);
-            setWeatherCrops(
-              snap.docs.map((docSnap) => ({
-                id: docSnap.id,
-                crop: docSnap.data().crop ?? '',
-                stage: docSnap.data().stage ?? '',
-                advisory: docSnap.data().advisory ?? '',
-                preventiveMeasure: docSnap.data().preventiveMeasure ?? '',
-                sortOrder: docSnap.data().sortOrder ?? 1,
-              }))
-            );
-          }
-          markSettled();
-        },
-        handleSnapErr('weatherCrops')
-      ),
-    ];
 
     let bc: BroadcastChannel | null = null;
     if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
@@ -1975,7 +1762,7 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         bc = new BroadcastChannel(CMS_SYNC_CHANNEL);
         bc.onmessage = (ev) => {
           if (ev.data?.type === 'CMS_UPDATED') {
-            void refreshCmsData();
+            void syncFromLocalCache();
           }
         };
       } catch {
@@ -1985,17 +1772,17 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     const handleStorageSync = (ev: StorageEvent) => {
       if (ev.key === CMS_SYNC_STORAGE_KEY) {
-        void refreshCmsData();
+        void syncFromLocalCache();
       }
     };
     window.addEventListener('storage', handleStorageSync);
 
     return () => {
-      unsubs.forEach((u) => u());
+      active = false;
       bc?.close();
       window.removeEventListener('storage', handleStorageSync);
     };
-  }, [refreshCmsData]);
+  }, [applySnapshotToState, refreshCmsData]);
 
   const signInAdminWithGoogle = async () => {
     const provider = new GoogleAuthProvider();
@@ -2007,7 +1794,16 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     await signOut(auth);
   };
 
+  const ensureNotBlockedByQuotaDefaults = () => {
+    if (quotaExceededRef.current && !hasCustomDataRef.current) {
+      throw new Error(
+        'Cloud database read quota is currently exceeded, so your saved cloud pages have not loaded yet. Writes are paused temporarily to prevent overwriting your saved content with starter defaults.'
+      );
+    }
+  };
+
   const ensureCmsInitialized = async (uid: string, customConfig?: SiteConfigData) => {
+    ensureNotBlockedByQuotaDefaults();
     if (hasConfigInDbRef.current) return;
     const configSnap = await getDoc(doc(db, 'siteConfig', 'main'));
     if (configSnap.exists()) {
@@ -2098,6 +1894,10 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     await batch.commit();
     hasConfigInDbRef.current = true;
+    seededCollectionsRef.current.add('frontCards');
+    seededCollectionsRef.current.add('events');
+    seededCollectionsRef.current.add('notices');
+    seededCollectionsRef.current.add('seedStock');
   };
 
   async function ensureCollectionSeeded<T extends { id: string }>(
@@ -2106,7 +1906,9 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     uid: string,
     toPayload: (item: T, uid: string, now: ReturnType<typeof serverTimestamp>) => Record<string, unknown>
   ) {
+    if (seededCollectionsRef.current.has(colName)) return;
     const existingSnap = await getDocs(query(collection(db, colName), limit(1)));
+    seededCollectionsRef.current.add(colName);
     if (!existingSnap.empty) return;
     const batch = writeBatch(db);
     const now = serverTimestamp();
@@ -2323,8 +2125,7 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       await ensureCmsInitialized(uid, next);
       await setDoc(doc(db, 'siteConfig', 'main'), buildConfigPayload(next, uid));
       setSiteConfig(next);
-      setHasCustomFirestoreData(true);
-      setLastUpdatedLabel(new Date().toLocaleDateString('en-GB'));
+      persistPartialSnapshot({ siteConfig: next });
       broadcastCmsUpdate();
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, path);
@@ -2340,22 +2141,21 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       await ensureCmsInitialized(uid, targetConfig);
       await setDoc(doc(db, 'siteConfig', 'main'), buildConfigPayload(targetConfig, uid));
       setSiteConfig(targetConfig);
-      setHasCustomFirestoreData(true);
-      setLastUpdatedLabel(new Date().toLocaleDateString('en-GB'));
+      persistPartialSnapshot({ siteConfig: targetConfig });
       broadcastCmsUpdate();
-      await refreshCmsData();
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, path);
     }
   };
 
-  // Generic upsert + delete helpers for collection items
+  // Generic upsert + delete helpers for collection items (updates state & cache directly without re-reading 19 collections)
   async function upsertCollectionItem<T extends { id: string }>(
     colName: string,
     id: string,
     defaults: T[],
     seedBuilder: (item: T, uid: string, now: ReturnType<typeof serverTimestamp>) => Record<string, unknown>,
-    itemData: T
+    itemData: T,
+    applyLocalUpsert: (savedItem: T) => void
   ) {
     const uid = auth.currentUser?.uid;
     if (!uid) throw new Error('Admin authentication required.');
@@ -2373,8 +2173,8 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         payload.createdAt = existingSnap.data().createdAt;
       }
       await setDoc(doc(db, colName, docId), payload);
+      applyLocalUpsert({ ...itemData, id: docId });
       broadcastCmsUpdate();
-      await refreshCmsData();
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, path);
     }
@@ -2384,7 +2184,8 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     colName: string,
     id: string,
     defaults: T[],
-    seedBuilder: (item: T, uid: string, now: ReturnType<typeof serverTimestamp>) => Record<string, unknown>
+    seedBuilder: (item: T, uid: string, now: ReturnType<typeof serverTimestamp>) => Record<string, unknown>,
+    applyLocalDelete: (deletedId: string) => void
   ) {
     const uid = auth.currentUser?.uid;
     if (!uid) throw new Error('Admin authentication required.');
@@ -2396,11 +2197,21 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         await ensureCollectionSeeded(colName, defaults, uid, seedBuilder);
       }
       await deleteDoc(doc(db, colName, docId));
+      applyLocalDelete(docId);
       broadcastCmsUpdate();
-      await refreshCmsData();
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, path);
     }
+  }
+
+  function mergeSortedByOrder<T extends { id: string; sortOrder: number }>(
+    list: T[],
+    saved: T
+  ): T[] {
+    const next = list.some((i) => i.id === saved.id)
+      ? list.map((i) => (i.id === saved.id ? saved : i))
+      : [...list, saved];
+    return [...next].sort((a, b) => (a.sortOrder ?? 1) - (b.sortOrder ?? 1));
   }
 
   const saveHeroSlide = async (slide: Omit<HeroSlideItem, 'id'> & { id?: string }) => {
@@ -2411,7 +2222,8 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     try {
       await ensureCmsInitialized(uid);
       const existingSnap = await getDoc(doc(db, 'heroSlides', docId));
-      const payload = {
+      const cleanSlide: HeroSlideItem = {
+        id: docId,
         kicker: (slide.kicker || '').trim().slice(0, 140),
         titleLine1: (slide.titleLine1 || '').trim().slice(0, 100),
         titleLine2: (slide.titleLine2 || '').trim().slice(0, 100),
@@ -2420,13 +2232,22 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         alt: (slide.alt || '').trim().slice(0, 200),
         imageFit: slide.imageFit === 'cover' || slide.imageFit === 'contain' ? slide.imageFit : 'auto',
         sortOrder: Number(slide.sortOrder) || 1,
+      };
+      const payload = {
+        ...cleanSlide,
         authorId: existingSnap.exists() ? existingSnap.data().authorId : uid,
         createdAt: existingSnap.exists() ? existingSnap.data().createdAt : serverTimestamp(),
         updatedAt: serverTimestamp(),
       };
+      delete (payload as { id?: string }).id;
       await setDoc(doc(db, 'heroSlides', docId), payload);
+      const nextList = mergeSortedByOrder(latestSnapshotRef.current.heroSlides, {
+        ...cleanSlide,
+        image: resolveKvkAssetUrl(cleanSlide.image),
+      });
+      setHeroSlides(nextList);
+      persistPartialSnapshot({ heroSlides: nextList });
       broadcastCmsUpdate();
-      await refreshCmsData();
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, path);
     }
@@ -2440,8 +2261,10 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     try {
       await ensureCmsInitialized(uid);
       await deleteDoc(doc(db, 'heroSlides', docId));
+      const nextList = latestSnapshotRef.current.heroSlides.filter((s) => s.id !== docId);
+      setHeroSlides(nextList);
+      persistPartialSnapshot({ heroSlides: nextList });
       broadcastCmsUpdate();
-      await refreshCmsData();
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, path);
     }
@@ -2468,11 +2291,23 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       card.id || `card-${Date.now()}`,
       DEFAULT_FRONT_CARDS,
       frontCardPayload,
-      { ...card, id: card.id || `card-${Date.now()}` }
+      { ...card, id: card.id || `card-${Date.now()}` },
+      (saved) => {
+        const nextList = mergeSortedByOrder(latestSnapshotRef.current.frontCards, {
+          ...saved,
+          image: resolveKvkAssetUrl(saved.image),
+        });
+        setFrontCards(nextList);
+        persistPartialSnapshot({ frontCards: nextList });
+      }
     );
 
   const deleteFrontCard = (id: string) =>
-    removeCollectionItem('frontCards', id, DEFAULT_FRONT_CARDS, frontCardPayload);
+    removeCollectionItem('frontCards', id, DEFAULT_FRONT_CARDS, frontCardPayload, (delId) => {
+      const nextList = latestSnapshotRef.current.frontCards.filter((i) => i.id !== delId);
+      setFrontCards(nextList);
+      persistPartialSnapshot({ frontCards: nextList });
+    });
 
   const saveMajorEvent = async (evt: Omit<MajorEventItem, 'id'> & { id?: string }) => {
     const uid = auth.currentUser?.uid;
@@ -2501,8 +2336,29 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         updatedAt: serverTimestamp(),
       };
       await setDoc(doc(db, 'events', docId), payload);
+      const savedItem: MajorEventItem = {
+        id: docId,
+        title: payload.title,
+        date: payload.date,
+        summary: payload.summary,
+        fullReport: payload.fullReport,
+        venue: payload.venue,
+        collaborators: payload.collaborators,
+        image: resolveKvkAssetUrl(payload.image),
+        customGraphic: payload.customGraphic === 'viksit-krishi' ? 'viksit-krishi' : undefined,
+        sortOrder: normalizedSortOrder,
+      };
+      const curr = latestSnapshotRef.current.majorEvents;
+      const merged = curr.some((e) => e.id === docId)
+        ? curr.map((e) => (e.id === docId ? savedItem : e))
+        : [savedItem, ...curr];
+      const nextList = merged
+        .map((item, idx) => ({ item, idx }))
+        .sort((a, b) => (a.item.sortOrder ?? 10000 + a.idx) - (b.item.sortOrder ?? 10000 + b.idx))
+        .map((x) => x.item);
+      setMajorEvents(nextList);
+      persistPartialSnapshot({ majorEvents: nextList });
       broadcastCmsUpdate();
-      await refreshCmsData();
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, path);
     }
@@ -2516,8 +2372,10 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     try {
       await ensureCmsInitialized(uid);
       await deleteDoc(doc(db, 'events', docId));
+      const nextList = latestSnapshotRef.current.majorEvents.filter((e) => e.id !== docId);
+      setMajorEvents(nextList);
+      persistPartialSnapshot({ majorEvents: nextList });
       broadcastCmsUpdate();
-      await refreshCmsData();
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, path);
     }
@@ -2540,8 +2398,19 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         updatedAt: serverTimestamp(),
       };
       await setDoc(doc(db, 'notices', docId), payload);
+      const saved: NoticeItem = {
+        id: docId,
+        title: payload.title,
+        date: payload.date,
+        category: payload.category,
+      };
+      const curr = latestSnapshotRef.current.notices;
+      const nextList = curr.some((n) => n.id === docId)
+        ? curr.map((n) => (n.id === docId ? saved : n))
+        : [saved, ...curr];
+      setNotices(nextList);
+      persistPartialSnapshot({ notices: nextList });
       broadcastCmsUpdate();
-      await refreshCmsData();
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, path);
     }
@@ -2555,8 +2424,10 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     try {
       await ensureCmsInitialized(uid);
       await deleteDoc(doc(db, 'notices', docId));
+      const nextList = latestSnapshotRef.current.notices.filter((n) => n.id !== docId);
+      setNotices(nextList);
+      persistPartialSnapshot({ notices: nextList });
       broadcastCmsUpdate();
-      await refreshCmsData();
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, path);
     }
@@ -2584,8 +2455,24 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         updatedAt: serverTimestamp(),
       };
       await setDoc(doc(db, 'seedStock', docId), payload);
+      const saved: SeedStockItem = {
+        id: docId,
+        crop: payload.crop,
+        variety: payload.variety,
+        category: payload.category,
+        availableQty: payload.availableQty,
+        unitPrice: payload.unitPrice,
+        unit: payload.unit,
+        season: payload.season,
+        status: payload.status,
+      };
+      const curr = latestSnapshotRef.current.seedStock;
+      const nextList = curr.some((s) => s.id === docId)
+        ? curr.map((s) => (s.id === docId ? saved : s))
+        : [saved, ...curr];
+      setSeedStock(nextList);
+      persistPartialSnapshot({ seedStock: nextList });
       broadcastCmsUpdate();
-      await refreshCmsData();
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, path);
     }
@@ -2599,8 +2486,10 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     try {
       await ensureCmsInitialized(uid);
       await deleteDoc(doc(db, 'seedStock', docId));
+      const nextList = latestSnapshotRef.current.seedStock.filter((s) => s.id !== docId);
+      setSeedStock(nextList);
+      persistPartialSnapshot({ seedStock: nextList });
       broadcastCmsUpdate();
-      await refreshCmsData();
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, path);
     }
@@ -2608,80 +2497,183 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const saveInfoCard = (card: Omit<InfoCardItem, 'id'> & { id?: string }) => {
     const id = card.id || `ic-${Date.now()}`;
-    return upsertCollectionItem('infoCards', id, DEFAULT_INFO_CARDS, infoCardPayload, { ...card, id });
+    return upsertCollectionItem('infoCards', id, DEFAULT_INFO_CARDS, infoCardPayload, { ...card, id }, (saved) => {
+      const nextList = mergeSortedByOrder(latestSnapshotRef.current.infoCards, saved);
+      setInfoCards(nextList);
+      persistPartialSnapshot({ infoCards: nextList });
+    });
   };
   const deleteInfoCard = (id: string) =>
-    removeCollectionItem('infoCards', id, DEFAULT_INFO_CARDS, infoCardPayload);
+    removeCollectionItem('infoCards', id, DEFAULT_INFO_CARDS, infoCardPayload, (delId) => {
+      const nextList = latestSnapshotRef.current.infoCards.filter((i) => i.id !== delId);
+      setInfoCards(nextList);
+      persistPartialSnapshot({ infoCards: nextList });
+    });
 
   const saveLeader = (leader: Omit<LeaderItem, 'id'> & { id?: string }) => {
     const id = leader.id || `leader-${Date.now()}`;
-    return upsertCollectionItem('leaders', id, DEFAULT_LEADERS, leaderPayload, { ...leader, id });
+    return upsertCollectionItem('leaders', id, DEFAULT_LEADERS, leaderPayload, { ...leader, id }, (saved) => {
+      const nextList = mergeSortedByOrder(latestSnapshotRef.current.leaders, {
+        ...saved,
+        photo: resolveKvkAssetUrl(saved.photo),
+      });
+      setLeaders(nextList);
+      persistPartialSnapshot({ leaders: nextList });
+    });
   };
   const deleteLeader = (id: string) =>
-    removeCollectionItem('leaders', id, DEFAULT_LEADERS, leaderPayload);
+    removeCollectionItem('leaders', id, DEFAULT_LEADERS, leaderPayload, (delId) => {
+      const nextList = latestSnapshotRef.current.leaders.filter((i) => i.id !== delId);
+      setLeaders(nextList);
+      persistPartialSnapshot({ leaders: nextList });
+    });
 
   const saveThrustArea = (area: Omit<ThrustAreaItem, 'id'> & { id?: string }) => {
     const id = area.id || `thrust-${Date.now()}`;
-    return upsertCollectionItem('thrustAreas', id, DEFAULT_THRUST_AREAS, thrustPayload, { ...area, id });
+    return upsertCollectionItem('thrustAreas', id, DEFAULT_THRUST_AREAS, thrustPayload, { ...area, id }, (saved) => {
+      const nextList = mergeSortedByOrder(latestSnapshotRef.current.thrustAreas, {
+        ...saved,
+        image: resolveKvkAssetUrl(saved.image),
+      });
+      setThrustAreas(nextList);
+      persistPartialSnapshot({ thrustAreas: nextList });
+    });
   };
   const deleteThrustArea = (id: string) =>
-    removeCollectionItem('thrustAreas', id, DEFAULT_THRUST_AREAS, thrustPayload);
+    removeCollectionItem('thrustAreas', id, DEFAULT_THRUST_AREAS, thrustPayload, (delId) => {
+      const nextList = latestSnapshotRef.current.thrustAreas.filter((i) => i.id !== delId);
+      setThrustAreas(nextList);
+      persistPartialSnapshot({ thrustAreas: nextList });
+    });
 
   const saveOftDemo = (oft: Omit<OftDemoItem, 'id'> & { id?: string }) => {
     const id = oft.id || `oft-${Date.now()}`;
-    return upsertCollectionItem('oftDemos', id, DEFAULT_OFT_DEMOS, oftPayload, { ...oft, id });
+    return upsertCollectionItem('oftDemos', id, DEFAULT_OFT_DEMOS, oftPayload, { ...oft, id }, (saved) => {
+      const nextList = mergeSortedByOrder(latestSnapshotRef.current.oftDemos, saved);
+      setOftDemos(nextList);
+      persistPartialSnapshot({ oftDemos: nextList });
+    });
   };
   const deleteOftDemo = (id: string) =>
-    removeCollectionItem('oftDemos', id, DEFAULT_OFT_DEMOS, oftPayload);
+    removeCollectionItem('oftDemos', id, DEFAULT_OFT_DEMOS, oftPayload, (delId) => {
+      const nextList = latestSnapshotRef.current.oftDemos.filter((i) => i.id !== delId);
+      setOftDemos(nextList);
+      persistPartialSnapshot({ oftDemos: nextList });
+    });
 
   const saveFldDemo = (fld: Omit<FldDemoItem, 'id'> & { id?: string }) => {
     const id = fld.id || `fld-${Date.now()}`;
-    return upsertCollectionItem('fldDemos', id, DEFAULT_FLD_DEMOS, fldPayload, { ...fld, id });
+    return upsertCollectionItem('fldDemos', id, DEFAULT_FLD_DEMOS, fldPayload, { ...fld, id }, (saved) => {
+      const nextList = mergeSortedByOrder(latestSnapshotRef.current.fldDemos, saved);
+      setFldDemos(nextList);
+      persistPartialSnapshot({ fldDemos: nextList });
+    });
   };
   const deleteFldDemo = (id: string) =>
-    removeCollectionItem('fldDemos', id, DEFAULT_FLD_DEMOS, fldPayload);
+    removeCollectionItem('fldDemos', id, DEFAULT_FLD_DEMOS, fldPayload, (delId) => {
+      const nextList = latestSnapshotRef.current.fldDemos.filter((i) => i.id !== delId);
+      setFldDemos(nextList);
+      persistPartialSnapshot({ fldDemos: nextList });
+    });
 
   const saveTraining = (training: Omit<TrainingCmsItem, 'id'> & { id?: string }) => {
     const id = training.id || `tr-${Date.now()}`;
-    return upsertCollectionItem('trainings', id, DEFAULT_TRAININGS, trainingPayload, { ...training, id });
+    return upsertCollectionItem('trainings', id, DEFAULT_TRAININGS, trainingPayload, { ...training, id }, (saved) => {
+      const nextList = mergeSortedByOrder(latestSnapshotRef.current.trainings, saved);
+      setTrainings(nextList);
+      persistPartialSnapshot({ trainings: nextList });
+    });
   };
   const deleteTraining = (id: string) =>
-    removeCollectionItem('trainings', id, DEFAULT_TRAININGS, trainingPayload);
+    removeCollectionItem('trainings', id, DEFAULT_TRAININGS, trainingPayload, (delId) => {
+      const nextList = latestSnapshotRef.current.trainings.filter((i) => i.id !== delId);
+      setTrainings(nextList);
+      persistPartialSnapshot({ trainings: nextList });
+    });
 
   const saveSuccessStory = (story: Omit<SuccessStoryCmsItem, 'id'> & { id?: string }) => {
     const id = story.id || `story-${Date.now()}`;
-    return upsertCollectionItem('successStories', id, DEFAULT_SUCCESS_STORIES, storyPayload, { ...story, id });
+    return upsertCollectionItem('successStories', id, DEFAULT_SUCCESS_STORIES, storyPayload, { ...story, id }, (saved) => {
+      const nextList = mergeSortedByOrder(latestSnapshotRef.current.successStories, {
+        ...saved,
+        image: resolveKvkAssetUrl(saved.image),
+      });
+      setSuccessStories(nextList);
+      persistPartialSnapshot({ successStories: nextList });
+    });
   };
   const deleteSuccessStory = (id: string) =>
-    removeCollectionItem('successStories', id, DEFAULT_SUCCESS_STORIES, storyPayload);
+    removeCollectionItem('successStories', id, DEFAULT_SUCCESS_STORIES, storyPayload, (delId) => {
+      const nextList = latestSnapshotRef.current.successStories.filter((i) => i.id !== delId);
+      setSuccessStories(nextList);
+      persistPartialSnapshot({ successStories: nextList });
+    });
 
   const saveMachineryItem = (item: Omit<MachineryItem, 'id'> & { id?: string }) => {
     const id = item.id || `chc-${Date.now()}`;
-    return upsertCollectionItem('machinery', id, DEFAULT_MACHINERY, machineryPayload, { ...item, id });
+    return upsertCollectionItem('machinery', id, DEFAULT_MACHINERY, machineryPayload, { ...item, id }, (saved) => {
+      const nextList = mergeSortedByOrder(latestSnapshotRef.current.machinery, saved);
+      setMachinery(nextList);
+      persistPartialSnapshot({ machinery: nextList });
+    });
   };
   const deleteMachineryItem = (id: string) =>
-    removeCollectionItem('machinery', id, DEFAULT_MACHINERY, machineryPayload);
+    removeCollectionItem('machinery', id, DEFAULT_MACHINERY, machineryPayload, (delId) => {
+      const nextList = latestSnapshotRef.current.machinery.filter((i) => i.id !== delId);
+      setMachinery(nextList);
+      persistPartialSnapshot({ machinery: nextList });
+    });
 
   const saveStaffMember = (staff: Omit<StaffCmsItem, 'id'> & { id?: string }) => {
     const id = staff.id || `staff-${Date.now()}`;
-    return upsertCollectionItem('staffMembers', id, DEFAULT_STAFF_MEMBERS, staffPayload, { ...staff, id });
+    return upsertCollectionItem('staffMembers', id, DEFAULT_STAFF_MEMBERS, staffPayload, { ...staff, id }, (saved) => {
+      const nextList = mergeSortedByOrder(latestSnapshotRef.current.staffMembers, {
+        ...saved,
+        photoUrl: resolveKvkAssetUrl(saved.photoUrl),
+      });
+      setStaffMembers(nextList);
+      persistPartialSnapshot({ staffMembers: nextList });
+    });
   };
   const deleteStaffMember = (id: string) =>
-    removeCollectionItem('staffMembers', id, DEFAULT_STAFF_MEMBERS, staffPayload);
+    removeCollectionItem('staffMembers', id, DEFAULT_STAFF_MEMBERS, staffPayload, (delId) => {
+      const nextList = latestSnapshotRef.current.staffMembers.filter((i) => i.id !== delId);
+      setStaffMembers(nextList);
+      persistPartialSnapshot({ staffMembers: nextList });
+    });
 
   const savePublication = (pub: Omit<PublicationItem, 'id'> & { id?: string }) => {
     const id = pub.id || `pub-${Date.now()}`;
-    return upsertCollectionItem('publications', id, DEFAULT_PUBLICATIONS, publicationPayload, { ...pub, id });
+    return upsertCollectionItem('publications', id, DEFAULT_PUBLICATIONS, publicationPayload, { ...pub, id }, (saved) => {
+      const nextList = mergeSortedByOrder(latestSnapshotRef.current.publications, saved);
+      setPublications(nextList);
+      persistPartialSnapshot({ publications: nextList });
+    });
   };
   const deletePublication = (id: string) =>
-    removeCollectionItem('publications', id, DEFAULT_PUBLICATIONS, publicationPayload);
+    removeCollectionItem('publications', id, DEFAULT_PUBLICATIONS, publicationPayload, (delId) => {
+      const nextList = latestSnapshotRef.current.publications.filter((i) => i.id !== delId);
+      setPublications(nextList);
+      persistPartialSnapshot({ publications: nextList });
+    });
 
   const saveGalleryItem = (item: Omit<GalleryCmsItem, 'id'> & { id?: string }) => {
     const id = item.id || `gal-${Date.now()}`;
-    return upsertCollectionItem('galleryItems', id, DEFAULT_GALLERY_ITEMS, galleryPayload, { ...item, id });
+    return upsertCollectionItem('galleryItems', id, DEFAULT_GALLERY_ITEMS, galleryPayload, { ...item, id }, (saved) => {
+      const nextList = mergeSortedByOrder(latestSnapshotRef.current.galleryItems, {
+        ...saved,
+        url: resolveKvkAssetUrl(saved.url),
+      });
+      setGalleryItems(nextList);
+      persistPartialSnapshot({ galleryItems: nextList });
+    });
   };
   const deleteGalleryItem = (id: string) =>
-    removeCollectionItem('galleryItems', id, DEFAULT_GALLERY_ITEMS, galleryPayload);
+    removeCollectionItem('galleryItems', id, DEFAULT_GALLERY_ITEMS, galleryPayload, (delId) => {
+      const nextList = latestSnapshotRef.current.galleryItems.filter((i) => i.id !== delId);
+      setGalleryItems(nextList);
+      persistPartialSnapshot({ galleryItems: nextList });
+    });
 
   const saveWeatherBulletin = async (next: WeatherBulletinData) => {
     const uid = auth.currentUser?.uid;
@@ -2707,8 +2699,8 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         updatedAt: serverTimestamp(),
       });
       setWeatherBulletin(next);
+      persistPartialSnapshot({ weatherBulletin: next });
       broadcastCmsUpdate();
-      await refreshCmsData();
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, path);
     }
@@ -2716,10 +2708,18 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const saveWeatherCrop = (crop: Omit<WeatherCropItem, 'id'> & { id?: string }) => {
     const id = crop.id || `wc-${Date.now()}`;
-    return upsertCollectionItem('weatherCrops', id, DEFAULT_WEATHER_CROPS, weatherCropPayload, { ...crop, id });
+    return upsertCollectionItem('weatherCrops', id, DEFAULT_WEATHER_CROPS, weatherCropPayload, { ...crop, id }, (saved) => {
+      const nextList = mergeSortedByOrder(latestSnapshotRef.current.weatherCrops, saved);
+      setWeatherCrops(nextList);
+      persistPartialSnapshot({ weatherCrops: nextList });
+    });
   };
   const deleteWeatherCrop = (id: string) =>
-    removeCollectionItem('weatherCrops', id, DEFAULT_WEATHER_CROPS, weatherCropPayload);
+    removeCollectionItem('weatherCrops', id, DEFAULT_WEATHER_CROPS, weatherCropPayload, (delId) => {
+      const nextList = latestSnapshotRef.current.weatherCrops.filter((i) => i.id !== delId);
+      setWeatherCrops(nextList);
+      persistPartialSnapshot({ weatherCrops: nextList });
+    });
 
   const loadAdmins = async () => {
     if (!isAdmin) return;
@@ -2776,6 +2776,8 @@ export const KvkCmsProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         isAdmin,
         loadingCms,
         hasCustomFirestoreData,
+        quotaExceeded,
+        cmsSyncError,
         lastUpdatedLabel,
         siteConfig,
         heroSlides,

@@ -33,7 +33,10 @@ import {
   MapPin,
   ArrowUp,
   ArrowDown,
+  ExternalLink,
+  Inbox,
 } from 'lucide-react';
+import { FIRESTORE_QUOTA_UPGRADE_URL } from '../firebase';
 import {
   useKvkCms,
   SiteConfigData,
@@ -42,6 +45,7 @@ import {
 } from '../context/KvkCmsContext';
 import { MajorEventItem } from '../data/kvkData';
 import { NoticeItem, SeedStockItem } from '../types/kvk';
+import { compressAdminPhoto } from './admin/adminPhotoUtils';
 import {
   AdminAboutPageEditor,
   AdminLeadershipPageEditor,
@@ -61,6 +65,7 @@ import {
   AdminWeatherPageEditor,
   AdminContactPageEditor,
 } from './admin/AdminGalleryWeatherContactEditors';
+import { AdminInquiriesManager } from './admin/AdminInquiriesManager';
 
 type AdminPageTab =
   | 'home'
@@ -76,6 +81,7 @@ type AdminPageTab =
   | 'gallery'
   | 'weather'
   | 'contact'
+  | 'inquiries'
   | 'admins';
 
 type HomeSubTab = 'overview' | 'slides' | 'front-cards' | 'notices';
@@ -88,6 +94,8 @@ export const AdminPanel: React.FC = () => {
     isAdmin,
     loadingCms,
     hasCustomFirestoreData,
+    quotaExceeded,
+    cmsSyncError,
     siteConfig,
     heroSlides,
     frontCards,
@@ -528,64 +536,7 @@ export const AdminPanel: React.FC = () => {
     kind: 'hero' | 'event' | 'head' | 'front-card'
   ): Promise<string> => {
     if (!user) throw new Error('Sign in required before uploading photos.');
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-      throw new Error('Please choose a JPG, PNG, or WebP photo.');
-    }
-
-    const dataUrl = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onerror = () => reject(new Error('Could not read the selected photo file.'));
-      reader.onload = () => {
-        const rawUrl = reader.result as string;
-        const img = new Image();
-        img.onerror = () => reject(new Error('Invalid image file.'));
-        img.onload = () => {
-          const maxDim = kind === 'hero' ? 1600 : 1200;
-          let { width, height } = img;
-          if (width > maxDim) {
-            height = Math.round((height * maxDim) / width);
-            width = maxDim;
-          }
-          const canvas = document.createElement('canvas');
-          canvas.width = width;
-          canvas.height = height;
-          const ctx = canvas.getContext('2d');
-          if (!ctx) {
-            resolve(rawUrl);
-            return;
-          }
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, width, height);
-          ctx.drawImage(img, 0, 0, width, height);
-
-          let encoded = canvas.toDataURL('image/jpeg', 0.9);
-          if (encoded.length > 720000) {
-            encoded = canvas.toDataURL('image/jpeg', 0.8);
-          }
-          if (encoded.length > 740000) {
-            const scale = 0.8;
-            canvas.width = Math.max(400, Math.round(width * scale));
-            canvas.height = Math.max(240, Math.round(height * scale));
-            const ctx2 = canvas.getContext('2d');
-            if (ctx2) {
-              ctx2.fillStyle = '#ffffff';
-              ctx2.fillRect(0, 0, canvas.width, canvas.height);
-              ctx2.drawImage(img, 0, 0, canvas.width, canvas.height);
-              encoded = canvas.toDataURL('image/jpeg', 0.78);
-            }
-          }
-          if (encoded.length > 790000) {
-            reject(new Error('Image is still too large after compression. Please choose a smaller file.'));
-            return;
-          }
-          resolve(encoded);
-        };
-        img.src = rawUrl;
-      };
-      reader.readAsDataURL(file);
-    });
-
-    return dataUrl;
+    return compressAdminPhoto(file, kind === 'hero' ? 1280 : 900);
   };
 
   const handlePhotoFileChange = async (
@@ -1022,6 +973,7 @@ export const AdminPanel: React.FC = () => {
     { id: 'gallery', label: `Gallery (${galleryItems.length})`, icon: <ImageIcon className="w-3.5 h-3.5" /> },
     { id: 'weather', label: 'Weather', icon: <CloudSun className="w-3.5 h-3.5" /> },
     { id: 'contact', label: 'Contact', icon: <MapPin className="w-3.5 h-3.5" /> },
+    { id: 'inquiries', label: 'Inquiries', icon: <Inbox className="w-3.5 h-3.5" /> },
     { id: 'admins', label: 'Admin Access', icon: <ShieldCheck className="w-3.5 h-3.5" /> },
   ];
 
@@ -1033,9 +985,19 @@ export const AdminPanel: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2 text-xs text-[#e6b355] font-bold uppercase tracking-wider">
             <ShieldCheck className="w-4 h-4" />
             <span>KVK Pulwama Content Management Console</span>
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-900/70 text-emerald-200 text-[10px] font-semibold normal-case tracking-normal">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              Live Auto-Sync Active
+            <span
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold normal-case tracking-normal ${
+                quotaExceeded
+                  ? 'bg-amber-900/80 text-amber-200'
+                  : 'bg-emerald-900/70 text-emerald-200'
+              }`}
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  quotaExceeded ? 'bg-amber-400' : 'bg-emerald-400 animate-pulse'
+                }`}
+              />
+              {quotaExceeded ? 'Cloud Read Quota Paused' : 'Cloud Sync Active'}
             </span>
           </div>
           <h2 className="font-display text-xl sm:text-2xl font-bold">
@@ -1104,8 +1066,46 @@ export const AdminPanel: React.FC = () => {
         </div>
       </div>
 
+      {/* Cloud Read Quota Exhausted Banner */}
+      {quotaExceeded && (
+        <div className="bg-red-50 border border-red-300 rounded-xl p-4 space-y-2 text-xs text-red-950">
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 font-bold text-sm text-red-900">
+                <AlertTriangle className="w-4 h-4 text-red-700 shrink-0" />
+                <span>Firebase Free-Tier Daily Read Quota Reached</span>
+              </div>
+              <p className="leading-relaxed">
+                {cmsSyncError ||
+                  'Firebase temporarily paused reading your cloud database because the free daily read limit was exceeded.'}{' '}
+                <strong>Your saved edits were NOT deleted</strong> — they remain safely stored in Firebase and will automatically appear once daily quota resets (<strong>12:00 AM Pacific Time / ~1:30 PM IST</strong>) or when you upgrade this Free Tier database via the button on the right.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <a
+                href={FIRESTORE_QUOTA_UPGRADE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3.5 py-2 rounded-lg bg-red-700 hover:bg-red-800 text-white font-bold flex items-center gap-1.5 whitespace-nowrap transition-colors"
+              >
+                <span>Open Firebase Quota / Upgrade</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+              <button
+                type="button"
+                onClick={() => void refreshCmsData()}
+                disabled={loadingCms}
+                className="px-3.5 py-2 rounded-lg bg-white border border-red-300 hover:bg-red-100 text-red-900 font-bold whitespace-nowrap transition-colors"
+              >
+                {loadingCms ? 'Checking...' : 'Retry Load'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* First-time sync reminder */}
-      {!hasCustomFirestoreData && (
+      {!hasCustomFirestoreData && !quotaExceeded && (
         <div className="bg-amber-50 border border-amber-300 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-amber-950">
           <div>
             <strong>Cloud database not initialized yet:</strong> Currently displaying built-in starter content. Click <strong>Initialize Cloud Content</strong> to save pages, events, notices, and seed stock into Firestore so you can edit or delete any item individually.
@@ -2994,6 +2994,10 @@ export const AdminPanel: React.FC = () => {
           onSaveConfig={handleSaveSiteConfig}
           savingConfig={busyAction === 'save-config'}
         />
+      )}
+
+      {activeSubTab === 'inquiries' && (
+        <AdminInquiriesManager onSuccess={showSuccess} onError={showError} />
       )}
 
       {/* ADMIN ACCESS MANAGEMENT */}
